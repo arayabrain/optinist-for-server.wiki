@@ -406,47 +406,166 @@ def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwar
     }
 ```
 
-## 3.8. Integrate with Batch Processing
+## 3.8. Integrating with Batch Processing
 
-Add methods to generate visualizations in the batch unit:
+Understanding the batch processing pipeline is crucial for correctly integrating your visualizations. The OptiNiSt system uses a two-tiered approach:
+
+1. **Core Analysis Pipeline (`analyze_stats.py`)**: Handles basic statistical calculations and data processing
+2. **Visualization Generation (`batch_unit.py`)**: Manages plot creation and file saving
+
+### 3.8.1. Types of Visualizations in the Pipeline
+
+The system has two primary methods for generating visualizations:
+
+- **Standard Plots (`generate_plots`)**: For visualizations that only need the output of `analyze_stats.py`
+- **CNMF-dependent Plots (`generate_plots_using_cnmf_info`)**: For visualizations that require additional cell detection data
+
+### 3.8.2. Adding Standard Visualizations
+
+For visualizations that only need the `StatData` object, modify the `generate_plots` method:
 
 ```python
 # studio/app/optinist/core/expdb/batch_unit.py
 
-def generate_plots_using_cnmf_info(self, stat_data, cnmf_info):
-    """Run analysis and save visualizations"""
+@stopwatch(callback=__stopwatch_callback)
+def generate_plots(self, stat_data: StatData):
+    self.logger_.info("process 'generate_plots' start.")
+
+    for expdb_path in self.expdb_paths:
+        dir_path = expdb_path.plot_dir
+        create_directory(dir_path)
+
+        # Existing visualizations
+        stat_data.tuning_curve.save_plot(dir_path)
+        stat_data.tuning_curve_polar.save_plot(dir_path)
+        # ... other existing plots ...
+
+        # ADD YOUR VISUALIZATION HERE
+        if hasattr(stat_data, "my_primary_plot") and stat_data.my_primary_plot is not None:
+            stat_data.my_primary_plot.save_plot(dir_path)
+            
+        if hasattr(stat_data, "my_summary_plot") and stat_data.my_summary_plot is not None:
+            stat_data.my_summary_plot.save_plot(dir_path)
+```
+
+### 3.8.3. Adding CNMF-dependent Visualizations
+
+For visualizations that require cell detection data from CNMF, follow the pattern in `generate_plots_using_cnmf_info`:
+
+```python
+def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
     self.logger_.info("process 'generate_plots_using_cnmf_info' start.")
     
-    # Get parameters
-    params = get_default_params("my_new_analysis")
-    
-    # Run analysis function
-    analysis_result = my_new_analysis(
+    # Existing PCA analysis
+    pca_results = pca_analysis(
         stat=stat_data,
         cnmf_info=cnmf_info,
         output_dir=self.raw_path.output_dir,
-        params=params,
+        params=get_default_params("pca_analysis"),
         nwbfile=self.nwbfile,
     )
     
-    # Update NWB file with experiment data
-    if "nwbfile" in analysis_result:
-        self.nwbfile.update(analysis_result["nwbfile"])
+    # Existing k-means analysis
+    kmeans_results = kmeans_analysis(
+        stat=stat_data,
+        cnmf_info=cnmf_info,
+        output_dir=self.raw_path.output_dir,
+        params=get_default_params("kmeans_analysis"),
+        nwbfile=self.nwbfile,
+    )
+    
+    # Update NWB file with results
+    self.nwbfile = pca_results["nwbfile"]
+    self.nwbfile = kmeans_results["nwbfile"]
+    
+    # ADD YOUR ANALYSIS HERE
+    self.logger_.info("process 'generate_my_new_analysis_plots' start.")
+    
+    # Run your analysis function with CNMF data
+    my_analysis_results = my_new_analysis(
+        stat=stat_data,
+        cnmf_info=cnmf_info,
+        output_dir=self.raw_path.output_dir,
+        params=get_default_params("my_new_analysis"),
+        nwbfile=self.nwbfile,
+    )
+    
+    # Update NWB file
+    if "nwbfile" in my_analysis_results:
+        self.nwbfile = my_analysis_results["nwbfile"]
     
     # Save plots for each path
     for expdb_path in self.expdb_paths:
         dir_path = expdb_path.plot_dir
         create_directory(dir_path)
         
-        # Save visualization objects
+        # Save visualization objects for all analyses
+        stat_data.pca_analysis.save_plot(dir_path)
+        stat_data.pca_analysis_variance.save_plot(dir_path)
+        stat_data.pca_contribution.save_plot(dir_path)
+        stat_data.clustering_analysis.save_plot(dir_path)
+        
+        # Save your visualization objects
         if hasattr(stat_data, "my_primary_plot") and stat_data.my_primary_plot is not None:
             stat_data.my_primary_plot.save_plot(dir_path)
         
-        if hasattr(stat_data, "my_summary_plot") and stat_data.my_summary_plot is not None:
-            stat_data.my_summary_plot.save_plot(dir_path)
-    
-    self.logger_.info("process 'generate_plots_using_cnmf_info' complete.")
+        # Generate additional visualizations if needed
+        # This pattern is useful for multi-component visualizations
+        if hasattr(stat_data, "my_components") and stat_data.my_components is not None:
+            generate_my_component_visualization(
+                components=stat_data.my_components,
+                output_dir=dir_path,
+            )
 ```
+
+### 3.8.4. When to Use Each Approach
+
+- **Use the `generate_plots` method when**:
+  - Your visualization only needs the statistical data from `StatData`
+  - Your analysis was already performed in the core pipeline (`analyze_stats.py`)
+  - You're visualizing standard tuning curve properties
+
+- **Use the `generate_plots_using_cnmf_info` method when**:
+  - You need direct access to fluorescence traces or cell masks
+  - Your visualization requires spatial information about cells
+  - You're performing more complex analyses like PCA, clustering, or dimensionality reduction
+
+### 3.8.5. Populating Your Data for Visualization
+
+Remember that `StatData` properties must be populated before they can be visualized:
+
+1. If using `generate_plots`, ensure your analysis in `analyze_stats.py` populates your visualization properties
+2. If using `generate_plots_using_cnmf_info`, ensure your analysis function populates these properties
+
+The existing `pca_analysis` and `kmeans_analysis` functions demonstrate this pattern, where they:
+1. Perform the analysis
+2. Store results in `StatData` properties
+3. Return an updated `StatData` object
+4. Generate visualizations based on the analysis results
+
+### 3.8.6. Handling Additional Inputs
+
+Sometimes your visualization may need additional inputs beyond just `StatData` and `cnmf_info`. Looking at `batch_unit.py`, there's a clear pattern for how to handle this:
+
+```python
+def generate_plots_with_custom_input(self, stat_data: StatData, additional_data):
+    """Example of handling custom input requirements"""
+    self.logger_.info("process 'generate_plots_with_custom_input' start.")
+    
+    # Process your data with the additional input
+    results = my_custom_analysis(
+        stat=stat_data,
+        custom_data=additional_data,
+        output_dir=self.raw_path.output_dir,
+        params=get_default_params("my_custom_analysis"),
+        nwbfile=self.nwbfile,
+    )
+    
+    # Update NWB file and save visualizations as shown in previous examples
+    # ...
+```
+
+The key is to follow the existing patterns in the codebase, which help maintain consistency and ensure your visualizations are properly integrated into the batch processing workflow.
 
 ## 3.9. Configure Frontend Visualization
 
