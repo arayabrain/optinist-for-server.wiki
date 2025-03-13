@@ -753,7 +753,7 @@ If your visualizations don't appear:
 
 Once your backend implementation is working correctly, you can integrate your plots into the frontend:
 
-## 5.1. Complete Frontend Integration
+## 5.1. Frontend Integration
 
 The frontend integration requires updates to configuration files and understanding how visualization data flows to the UI.
 
