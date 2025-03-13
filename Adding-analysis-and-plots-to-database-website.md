@@ -1046,7 +1046,7 @@ The ANOVA1_mult results flow through these components:
 4. `generate_plots` saves these visualizations as PNG files
 5. `get_experiment_urls` constructs URLs to these files
 6. Frontend DataGrid displays them with thumbnails
-# 7 Glossary:
+
+# 7 Glossary
 - **CNMF**: A region of interest (ROI) extraction algorithm included in the main workflow.
 - **NWB**: Neuroscience Without Borders, a standardized saving framework for neuroscience data.
-
