@@ -312,23 +312,7 @@ class StatData(BaseData):
         self.my_summary_value = np.full(self.ncells, np.NaN)
         self.index_responsive_cells = None
         self.ncells_responsive = None
-        
-        # Initialize visualization data objects
-        self.my_primary_plot = None
-        self.my_summary_plot = None
     
-    @property
-    def nwb_dict_all(self) -> dict:
-        """Return complete NWB dictionary for all properties"""
-        nwb_dict = {}
-        
-        # Add core properties
-        # ...existing code here...
-        
-        # Add your new properties to the NWB dictionary
-        nwb_dict.update(self.nwb_dict_my_new_analysis)
-        
-        return nwb_dict
     
     @property
     def nwb_dict_my_new_analysis(self) -> dict:
@@ -344,6 +328,15 @@ class StatData(BaseData):
         if hasattr(self, "ncells_responsive") and self.ncells_responsive is not None:
             nwb_dict["ncells_responsive"] = self.ncells_responsive
             
+        return nwb_dict
+
+    @property
+    def nwb_dict_all(self) -> dict:
+        """Return complete NWB dictionary for all properties"""
+        
+        # Add your new properties to the NWB dictionary
+        **self.nwb_dict_my_new_analysis,
+        
         return nwb_dict
 ```
 
@@ -382,6 +375,8 @@ Your new analysis must be properly integrated into the main analysis pipeline in
 ```python
 # studio/app/optinist/wrappers/expdb/analyze_stats.py
 
+from studio.app.optinist.wrappers.expdb import my_new_analysis
+
 def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwargs) -> dict:
     # The existing analysis chain
     stat = stat_file_convert(expdb, output_dir, params).get("stat")
@@ -389,19 +384,17 @@ def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwar
     stat = vector_average(stat, output_dir, params).get("stat")
     stat = curvefit_tuning(stat, output_dir, params).get("stat")
     
-    # ADD YOUR NEW ANALYSIS FUNCTION HERE
-    # Pass CNMF data if your function requires it
-    if "cnmf_info" in kwargs:
-        stat = my_new_analysis(stat, kwargs["cnmf_info"], output_dir, params).get("stat")
+    stat = my_new_analysis(stat, kwargs["cnmf_info"], output_dir, params).get("stat")
     
     # Update the return dictionary to include your new properties
     return {
         "stat": stat,
         "tuning_curve": stat.tuning_curve,
+
         # Add your new visualization properties here
         "my_primary_plot": stat.my_primary_plot,
         "my_summary_plot": stat.my_summary_plot,
-        # Update NWB file outputs
+
         "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
     }
 ```
@@ -448,7 +441,31 @@ def generate_plots(self, stat_data: StatData):
             stat_data.my_summary_plot.save_plot(dir_path)
 ```
 
-### 3.8.3. Adding CNMF-dependent Visualizations
+
+### 3.8.3. Handling Additional Inputs
+
+Sometimes your visualization may need additional inputs beyond just `StatData` and `cnmf_info`. Looking at `batch_unit.py`, there's a clear pattern for how to handle this:
+
+```python
+def generate_plots_with_custom_input(self, stat_data: StatData, additional_data):
+    """Example of handling custom input requirements"""
+    self.logger_.info("process 'generate_plots_with_custom_input' start.")
+    
+    # Process your data with the additional input
+    results = my_custom_analysis(
+        stat=stat_data,
+        custom_data=additional_data,
+        output_dir=self.raw_path.output_dir,
+        params=get_default_params("my_custom_analysis"),
+        nwbfile=self.nwbfile,
+    )
+    
+    # Update NWB file and save visualizations as shown in previous examples
+    # ...
+```
+
+
+### 3.8.4. Specific example: CNMF-dependent Visualizations
 
 For visualizations that require cell detection data from CNMF, follow the pattern in `generate_plots_using_cnmf_info`:
 
@@ -518,7 +535,7 @@ def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
             )
 ```
 
-### 3.8.4. When to Use Each Approach
+### 3.8.5. When to Use Each Approach
 
 - **Use the `generate_plots` method when**:
   - Your visualization only needs the statistical data from `StatData`
@@ -530,8 +547,6 @@ def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
   - Your visualization requires spatial information about cells
   - You're performing more complex analyses like PCA, clustering, or dimensionality reduction
 
-### 3.8.5. Populating Your Data for Visualization
-
 Remember that `StatData` properties must be populated before they can be visualized:
 
 1. If using `generate_plots`, ensure your analysis in `analyze_stats.py` populates your visualization properties
@@ -542,28 +557,6 @@ The existing `pca_analysis` and `kmeans_analysis` functions demonstrate this pat
 2. Store results in `StatData` properties
 3. Return an updated `StatData` object
 4. Generate visualizations based on the analysis results
-
-### 3.8.6. Handling Additional Inputs
-
-Sometimes your visualization may need additional inputs beyond just `StatData` and `cnmf_info`. Looking at `batch_unit.py`, there's a clear pattern for how to handle this:
-
-```python
-def generate_plots_with_custom_input(self, stat_data: StatData, additional_data):
-    """Example of handling custom input requirements"""
-    self.logger_.info("process 'generate_plots_with_custom_input' start.")
-    
-    # Process your data with the additional input
-    results = my_custom_analysis(
-        stat=stat_data,
-        custom_data=additional_data,
-        output_dir=self.raw_path.output_dir,
-        params=get_default_params("my_custom_analysis"),
-        nwbfile=self.nwbfile,
-    )
-    
-    # Update NWB file and save visualizations as shown in previous examples
-    # ...
-```
 
 The key is to follow the existing patterns in the codebase, which help maintain consistency and ensure your visualizations are properly integrated into the batch processing workflow.
 
@@ -1050,3 +1043,4 @@ The ANOVA1_mult results flow through these components:
 # 7 Glossary
 - **CNMF**: A region of interest (ROI) extraction algorithm included in the main workflow.
 - **NWB**: Neuroscience Without Borders, a standardized saving framework for neuroscience data.
+
