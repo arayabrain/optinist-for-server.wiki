@@ -74,13 +74,34 @@ studio/app/optinist/core/nwb/oristat.py
 
 This file defines the data types and shapes for NWB storage.
 
-
 ## 1. Creating Backend Analysis Files
 
 Start by implementing the analysis algorithm that will generate your new visualization data.
 
-### Step 1.1.1: Create Analysis Module
+### 1.1: Implementation Overview
 
+Before creating specific files, you should understand the basic components needed:
+
+1. A Python module containing your analysis algorithm
+2. A YAML parameter file defining configurable parameters
+3. Registration in the component registry
+4. Updates to the StatData class to store and process your data
+5. NWB schema updates to ensure proper data storage
+
+These components work together to create a complete visualization pipeline.
+
+### 1.1.1: Create Analysis Module
+
+Create a new Python file in the studio/app/optinist/wrappers/expdb/ directory:
+
+```python
+# studio/app/optinist/wrappers/expdb/my_new_analysis.py
+
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+[rest of the content continues as in the original]
 Create a new Python file in the studio/app/optinist/wrappers/expdb/ directory:
 
 ```python
@@ -225,11 +246,13 @@ units: "normalized"
 use_normalization: true
 ```
 
-### Step 1.3: Add Analysis Module to init file
+### 1.3: Add Analysis Module to init file
 
-## Add the following to studio/app/optinist/wrappers/expdb/__init__.py:
+Next, register your analysis function in the component registry by adding it to the `__init__.py` file:
 
-```
+```python
+# studio/app/optinist/wrappers/expdb/__init__.py
+
 # Import your new analysis function
 from studio.app.optinist.wrappers.expdb.my_new_analysis import my_new_analysis
 
@@ -414,10 +437,6 @@ oristat_ext = NWBGroupSpec(
 
 Now, let's integrate your new analysis with the batch processing pipeline so that plots are generated automatically.
 
-## Analysis Pipeline Flow
-
-Understanding how data flows through the OptiNiSt analysis pipeline is crucial. This section explains the key components and their interactions.
-
 ### 2.1 Overview of the Analysis Pipeline
 
 The OptiNiSt analysis pipeline has several key components that work together:
@@ -487,11 +506,7 @@ return {
 - Named values are used when including your analysis in `analyze_stats.py`
 - `nwbfile` is used to update the NWB file with your data
 
-Understanding these relationships helps you integrate your visualization correctly into the pipeline.
-
-### Step 2.2: Add Plot Save Methods to Data Classes
-
-## Data and Visualization Patterns
+### 2.2: Data and Visualization Patterns
 
 Understanding the relationship between data properties and visualization objects is important for successful implementation. This section clarifies this relationship.
 
@@ -579,105 +594,42 @@ def save_plot(self, output_dir):
     save_thumbnail(plot_file)
 ```
 
-## Complete Batch Processing Integration
+### 2.3: Integrating with the Batch Processing Workflow
 
-Adding your method to `batch_unit.py` is only part of the integration. You also need to ensure your method is called during the batch processing workflow. Here's the complete approach:
+After creating your analysis function and implementing the necessary batch unit methods (as described in sections 2.1 and 2.2), you need to ensure your method is called at the appropriate point in the processing workflow.
 
-### Step A: Create the Analysis Method in `batch_unit.py`
+#### 2.3.1: Processing Flow Integration Points
 
-```python
-def generate_my_new_analysis(self, stat_data, cnmf_info):
-    """Run my new analysis and save results"""
-    self.logger_.info("process 'generate_my_new_analysis' start.")
-    
-    # Get default parameters
-    params = get_default_params("my_new_analysis")
-    
-    # Run the analysis
-    my_analysis_output = my_new_analysis(
-        stat=stat_data,
-        cnmf_info=cnmf_info,
-        output_dir=self.raw_path.output_dir,
-        params=params,
-        nwbfile=self.nwbfile,
-    )
-    
-    # Update NWB file with new data
-    self.nwbfile.update(my_analysis_output["nwbfile"])
-    
-    # Save plots for each output path
-    for expdb_path in self.expdb_paths:
-        dir_path = expdb_path.plot_dir
-        create_directory(dir_path)
-        
-        # Save visualization objects
-        stat_data.my_primary_plot.save_plot(dir_path)
-        stat_data.my_summary_plot.save_plot(dir_path)
-        
-    self.logger_.info("process 'generate_my_new_analysis' complete.")
-```
+There are two main locations where you can integrate your analysis:
 
-### Step B: Call Your Method from the Main Processing Flow
+1. **In `generate_plots_using_cnmf_info`**: For analyses that require CNMF data
+   ```python
+   def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
+       # Add your analysis method here
+       self.generate_my_new_analysis(stat_data, cnmf_info)
+   ```
 
-Add a call to your method in the appropriate location within `batch_unit.py`. The exact location depends on when your analysis should run in the workflow:
+2. **In `generate_statdata`**: For analyses that only depend on StatData
+   ```python
+   def generate_statdata(self) -> StatData:
+       # If your analysis depends only on stat data
+       self.generate_my_new_analysis(stat, {})
+   ```
+
+#### 2.3.2: Updating the Analysis Pipeline
+
+To include your analysis in the standard analysis workflow, update `analyze_stats.py`:
 
 ```python
-def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
-    self.logger_.info("process 'generate_plots_using_cnmf_info' start.")
-
-    # Existing analysis methods
-    self.generate_pca_analysis_plots(stat_data, cnmf_info)
-    self.generate_kmeans_analysis_plots(stat_data, cnmf_info)
+def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwargs):
+    # Add your analysis to the pipeline
+    stat = my_new_analysis(stat, output_dir, params).get("stat")
     
-    # Add your analysis method here
-    self.generate_my_new_analysis(stat_data, cnmf_info)
-
-    # ...rest of the method...
-```
-
-Alternatively, if your analysis should be called from `generate_statdata()`, add it there:
-
-```python
-def generate_statdata(self) -> StatData:
-    self.logger_.info("process 'generate_statdata' start.")
-
-    expdb = ExpDbData(paths=[self.raw_path.tc_file, self.raw_path.ts_file])
-    result = analyze_stats(
-        expdb, self.raw_path.output_dir, get_default_params("analyze_stats")
-    )
-    stat = result.get("stat")
-    assert isinstance(stat, StatData), "generate statdata failed"
-
-    # If your analysis depends only on stat data, you could call it here
-    # self.generate_my_new_analysis(stat, {})
-    
-    self.nwbfile[NWBDATASET.ORISTATS] = result["nwbfile"][NWBDATASET.ORISTATS]
-
-    return stat
-```
-
-### Step C: Update `analyze_stats.py` to Include Your Results
-
-The `analyze_stats.py` file should return your analysis results:
-
-```python
-def analyze_stats(
-    expdb: ExpDbData, output_dir: str, params: dict = None, **kwargs
-) -> dict(stat=StatData):
-    stat = stat_file_convert(expdb, output_dir, params).get("stat")
-    stat = anova1_mult(stat, output_dir, params).get("stat")
-    stat = vector_average(stat, output_dir, params).get("stat")
-    stat = curvefit_tuning(stat, output_dir, params).get("stat")
-    
-    # If your analysis should run as part of the standard workflow, add it here:
-    # stat = my_new_analysis(stat, output_dir, params).get("stat")
-
     return {
         "stat": stat,
         # Include your visualizations in the return dictionary
         "my_primary_plot": stat.my_primary_plot,
         "my_summary_plot": stat.my_summary_plot,
-        # ...other returns...
         "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
     }
 ```
@@ -735,15 +687,250 @@ def generate_my_new_analysis(self, stat_data, cnmf_info):
         # ...
 ```
 
-## 4. Cell-Specific Graph Implementation
+## 4. Graph Implementations
+
+### 4.1: Generate Experiment-Specific Plots
+
+#### Step 4.1.1: Create Analysis Function
+First, create an analysis function that processes experiment-wide data:
+
+```python
+# studio/app/optinist/wrappers/expdb/my_experiment_analysis.py
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+from studio.app.common.core.utils.filepath_creater import join_filepath
+from studio.app.common.dataclass.utils import save_thumbnail
+from studio.app.optinist.core.nwb.nwb import NWBDATASET
+from studio.app.optinist.dataclass.stat import StatData
+
+def my_experiment_analysis(
+    stat,
+    cnmf_info,
+    output_dir,
+    params=None,
+    **kwargs,
+) -> dict:
+    """
+    Analyze experiment-wide properties
+    
+    Parameters
+    ----------
+    stat : StatData
+        The statistics data object to update
+    cnmf_info : dict
+        Dictionary of CNMF output data
+    output_dir : str
+        Output directory for results
+    params : dict, optional
+        Parameters for the analysis
+    
+    Returns
+    -------
+    dict
+        Dictionary of outputs including updated stat object and visualizations
+    """
+    # Get experiment-wide data
+    fluorescence = cnmf_info["fluorescence"].data
+    
+    # Calculate experiment-level metrics
+    experiment_metric = np.mean(fluorescence, axis=0)  # Mean across all cells
+    
+    # Store results in StatData
+    stat.experiment_metric = experiment_metric
+    
+    # Create visualization (return objects instead of saving files directly)
+    stat.experiment_summary = LineData(
+        data=experiment_metric,
+        file_name="experiment_summary"
+    )
+    
+    # Return results dictionary
+    return {
+        "stat": stat,
+        "experiment_summary": stat.experiment_summary,
+        "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
+    }
+```
+
+#### Step 4.1.2: Update StatData Class
+Add properties and methods to the StatData class to handle your experiment-specific data:
+
+```python
+# studio/app/optinist/dataclass/stat.py
+
+class StatData(BaseData):
+    def __init__(self, data_table=None, **kwargs):
+        # ... existing code ...
+        
+        # Initialize properties for experiment-specific analysis
+        self.experiment_metric = None
+        self.experiment_summary = None
+        
+    def set_experiment_analysis_props(self, params=None):
+        """
+        Calculate experiment-level metrics and prepare visualization data
+        
+        This method processes the raw data and prepares visualization objects.
+        It's designed to be called after the raw data properties have been
+        populated by the experiment analysis function.
+        
+        Parameters
+        ----------
+        params : dict, optional
+            Parameters to control the analysis behavior
+        """
+        if self.experiment_metric is None:
+            return
+            
+        # Create visualization objects
+        self.experiment_summary = LineData(
+            data=self.experiment_metric,
+            file_name="experiment_summary"
+        )
+    
+    # ... existing methods ...
+    
+    @property
+    def nwb_dict_all(self) -> dict:
+        # ... existing code ...
+        
+        # Add experiment-specific properties
+        nwb_dict.update(self.nwb_dict_experiment_analysis)
+        
+        return nwb_dict
+    
+    @property
+    def nwb_dict_experiment_analysis(self) -> dict:
+        """Return NWB dictionary for experiment analysis"""
+        nwb_dict = {}
+        
+        if hasattr(self, "experiment_metric") and self.experiment_metric is not None:
+            nwb_dict["experiment_metric"] = self.experiment_metric
+            
+        return nwb_dict
+```
+
+#### Step 4.1.3: Update NWB Schema
+Add your experiment-specific data types to the NWB schema:
+
+```python
+# studio/app/optinist/core/nwb/oristat.py
+
+# Define types for experiment-specific analysis
+EXPERIMENT_ANALYSIS_TYPES = {
+    "experiment_metric": ("float", (None,)),
+    # Add other experiment-level metrics
+}
+
+# Define types for visualization properties
+EXPERIMENT_ANALYSIS_PROPS = {
+    "experiment_summary": ("float", (None,)),
+    # Add other visualization properties
+}
+
+# Update oristat_ext definition
+oristat_ext = NWBGroupSpec(
+    datasets=[
+        # ... existing datasets ...
+        *get_dataset_list(EXPERIMENT_ANALYSIS_TYPES),
+        *get_dataset_list(EXPERIMENT_ANALYSIS_PROPS),
+    ],
+    # ... existing properties ...
+)
+```
+
+#### Step 4.1.4: Register Analysis in Component Registry
+Register your analysis function in the component registry:
+
+```python
+# studio/app/optinist/wrappers/expdb/__init__.py
+
+from studio.app.optinist.wrappers.expdb.my_experiment_analysis import my_experiment_analysis
+
+expdb_wrapper_dict = {
+    "expdb": {
+        # ... existing entries ...
+        
+        "preset_components": {
+            # ... existing components ...
+            "my_experiment_analysis": {
+                "function": my_experiment_analysis,
+                "conda_name": "expdb",
+            },
+        },
+    },
+}
+```
+
+#### Step 4.1.5: Integrate with Batch Processing
+Add a method to generate experiment-specific visualizations in the batch unit:
+
+```python
+# studio/app/optinist/core/expdb/batch_unit.py
+
+def generate_experiment_analysis(self, stat_data, cnmf_info):
+    """Run experiment-level analysis and save visualizations"""
+    self.logger_.info("process 'generate_experiment_analysis' start.")
+    
+    # Get parameters
+    params = get_default_params("my_experiment_analysis")
+    
+    # Run analysis function
+    analysis_result = my_experiment_analysis(
+        stat=stat_data,
+        cnmf_info=cnmf_info,
+        output_dir=self.raw_path.output_dir,
+        params=params,
+        nwbfile=self.nwbfile,
+    )
+    
+    # Update NWB file with experiment data
+    self.nwbfile.update(analysis_result["nwbfile"])
+    
+    # Save plots for each path
+    for expdb_path in self.expdb_paths:
+        dir_path = expdb_path.plot_dir
+        create_directory(dir_path)
+        
+        # Save visualization objects
+        stat_data.experiment_summary.save_plot(dir_path)
+    
+    self.logger_.info("process 'generate_experiment_analysis' complete.")
+```
+
+Call this method from your main processing flow:
+
+```python
+def generate_plots_using_cnmf_info(self, stat_data, cnmf_info):
+    # ... existing code ...
+    
+    # Add experiment-specific analysis
+    self.generate_experiment_analysis(stat_data, cnmf_info)
+    
+    # ... rest of the method ...
+```
+
+#### Step 4.1.6: Configure Frontend Visualization
+Register your experiment-specific visualization in the experiment_graphs.yaml file:
+
+```yaml
+# studio/app/config/experiment_graphs.yaml
+
+experiment_summary:
+  title: "Experiment Summary"  # Display name in UI
+  dir: "plots"                 # Directory containing visualization
+  type: "single"               # Standard single-image visualization
+```
+
+### 4.2: Generate Cell-Specific Plots
 
 Cell-specific graphs require special handling as they need to be generated for each cell. Here's how to implement them properly:
 
-## Cell-Specific Visualizations
+#### Step 4.2.1: Cell-Specific Visualizations
 
 Cell-specific visualizations are handled differently from experiment-level visualizations since they need to be generated for each detected cell.
-
-### Step 4.1: Generate Cell-Specific Plots
 
 In your batch processing class, implement a method to generate individual plots for each cell:
 
@@ -796,7 +983,7 @@ def generate_plots(self, stat_data: StatData):
     # ... rest of method ...
 ```
 
-### Step 4.2: Register Cell Plots in Configuration
+#### Step 4.2.2: Register Cell Plots in Configuration
 
 Register your cell-specific visualization in the cell_graphs.yaml file:
 
@@ -824,6 +1011,187 @@ def get_cell_urls(source, exp_dir, index: int, params=None):
 ```
 
 The frontend will display your cell-specific plots in the cell details view, with each plot in its own tab labeled with the `title` from your configuration.
+
+### 4.3: Multi-Component Visualizations Guide
+
+Multi-component visualizations are a powerful feature in OptiNiSt that allow you to generate and display a series of related images as a single visualization component. This is especially useful for methods like PCA or clustering analysis that produce multiple output components.
+
+#### When to Use Multi-Component Visualizations
+
+Use the multi-component approach when your analysis produces:
+
+- Multiple related images that should be grouped together (e.g., PCA components)
+- A series of visualizations that share the same type but differ in parameters
+- Component-wise breakdowns of analysis results
+- Time series or sequential data visualizations
+
+#### Step 4.3.1: Generate Multiple Image Files with Consistent Naming
+
+First, modify your analysis function to generate multiple PNG files with a consistent naming pattern:
+
+```python
+def generate_multi_component_visualization(data, output_dir):
+    # For each component, generate a separate image
+    for i in range(n_components):
+        plt.figure()
+        
+        # Plot this component
+        plt.plot(data[i])
+        plt.title(f"Component {i+1}")
+        
+        # Save with consistent naming pattern
+        component_path = join_filepath([output_dir, f"my_component_{i+1}_plot.png"])
+        plt.savefig(component_path, bbox_inches="tight")
+        plt.close()
+        
+        # Always create thumbnails
+        save_thumbnail(component_path)
+```
+
+#### Step 4.3.2: Register Multi-Component Configuration
+
+In your `experiment_graphs.yaml` file, register your visualization with the special `multi` type and a file pattern:
+
+```yaml
+# studio/app/config/experiment_graphs.yaml
+my_components:
+  title: "My Analysis Components"  # Display name in UI
+  dir: "plots"                     # Directory containing images
+  type: "multi"                    # Specifies multi-component visualization
+  pattern: "my_component_*_plot.png"  # Pattern to match files
+```
+
+The `pattern` parameter uses glob syntax to match multiple files. Common patterns include:
+
+- `my_component_*_plot.png` - Matches all files with variable content in the middle
+- `my_component_[0-9]_plot.png` - Matches only single-digit components
+- `my_component_{type}_*.png` - For categorized components
+
+#### Step 4.3.3: Understanding How Multi-Components Are Processed
+
+In the backend, the `get_experiment_urls` function in `expdb.py` handles multi-component visualizations:
+
+```python
+def get_experiment_urls(source, exp_dir, params=None):
+    result = []
+    for key, value in source.items():
+        if value.get("type") == "multi":
+            # Handle multi-image components
+            component_dir = value["dir"]
+            pattern = value["pattern"]
+            
+            # Construct directory path
+            dirs = exp_dir.split("/")
+            pub_dir = f"{EXPDB_DIRPATH.PUBLIC_EXPDB_DIR}/{dirs[-2]}/{dirs[-1]}/{component_dir}/"
+            
+            # Find all matching files using the pattern
+            component_files = sorted(
+                list(
+                    set(glob(f"{pub_dir}/{pattern}"))
+                    - set(glob(f"{pub_dir}/*.thumb.png"))
+                )
+            )
+            
+            # Create a single ImageInfo with all found files
+            if component_files:
+                urls = [
+                    f"{exp_dir}/{component_dir}/{os.path.basename(file)}"
+                    for file in component_files
+                ]
+                thumb_urls = [url.replace(".png", ".thumb.png") for url in urls]
+                
+                result.append(
+                    ImageInfo(urls=urls, thumb_urls=thumb_urls, params=params)
+                )
+        else:
+            # Standard single-image component
+            # ...
+```
+
+This code finds all matching files and bundles them into a single `ImageInfo` object with multiple URLs.
+
+#### Step 4.3.4: Batch Processing Integration
+
+Make sure your analysis function is properly integrated with the batch processing system:
+
+```python
+def generate_my_multi_component_analysis(self, stat_data, cnmf_info):
+    """Generate multiple component visualizations"""
+    self.logger_.info("process 'generate_my_multi_component_analysis' start.")
+    
+    # Get parameters
+    params = get_default_params("my_multi_component_analysis")
+    
+    # Initialize plot directory
+    for expdb_path in self.expdb_paths:
+        dir_path = expdb_path.plot_dir
+        create_directory(dir_path)
+    
+    # Process data and generate visualizations
+    n_components = params.get("n_components", 5)
+    
+    # For each component, generate a separate visualization
+    for i in range(n_components):
+        # Process this component
+        component_data = process_component(stat_data.my_data, i)
+        
+        # Generate visualization for this component
+        for expdb_path in self.expdb_paths:
+            plt.figure()
+            plt.plot(component_data)
+            plt.title(f"Component {i+1}")
+            
+            # Save with consistent naming pattern
+            component_path = join_filepath(
+                [expdb_path.plot_dir, f"my_component_{i+1}_plot.png"]
+            )
+            plt.savefig(component_path, bbox_inches="tight")
+            plt.close()
+            
+            # Always create thumbnails
+            save_thumbnail(component_path)
+    
+    self.logger_.info("process 'generate_my_multi_component_analysis' complete.")
+```
+
+#### Frontend Configuration Examples
+
+In `experiment_graphs.yaml`:
+
+```yaml
+my_components_spatial:
+  title: "My Components Spatial"
+  dir: "plots"
+  type: "multi"
+  pattern: "my_component_*_spatial.png"
+
+my_components_time:
+  title: "My Components Time"
+  dir: "plots"
+  type: "multi"
+  pattern: "my_component_*_time.png"
+```
+
+#### Batch Integration Example
+
+In `batch_unit.py`:
+
+```python
+def generate_plots_using_data(self, stat_data, additional_info):
+    # ...
+    # Save plots for each path
+    for expdb_path in self.expdb_paths:
+        create_directory(expdb_path.plot_dir)
+        
+        # Generate visualizations with multiple components
+        generate_multi_component_visualization(
+            scores=stat_data.component_scores,
+            explained_variance=stat_data.explained_variance,
+            components=stat_data.components,
+            roi_masks=additional_info["roi"].data,
+            output_dir=expdb_path.plot_dir
+        )
+```
 
 ## 5. Frontend Integration
 
