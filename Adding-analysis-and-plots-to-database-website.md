@@ -2,7 +2,7 @@
 
 This guide walks through the process of adding new visualizations to OptiNiSt Digital Marmoset Database website.
 
-## Complete File Structure Updates
+## 1. Complete File Structure Updates
 
 When adding new visualizations, you'll need to modify more files than initially listed. Here's a comprehensive list of files to update:
 
@@ -22,20 +22,18 @@ When adding new visualizations, you'll need to modify more files than initially 
 **Files You May Need to Modify (Context-Dependent):**
 - `studio/app/optinist/core/expdb/batch_runner.py` - If you need to modify the batch execution flow
 
-## Configuration File Locations
+## 2. Configuration File Locations
 
 The OptiNiSt system loads configuration files from specific locations. Understanding these locations is important for proper integration.
 
-### Parameter Files
+### 2.1. Parameter Files
 
 Parameter files for analysis functions should be placed in:
 ```
 studio/app/optinist/wrappers/expdb/params/my_new_analysis.yaml
 ```
 
-The system loads these using the `find_param_filepath()` function, which searches for files in predefined locations. The function first checks if the name is defined in the `CORE_PARAM_PATH` enum, and if not, searches for files matching the pattern.
-
-### Graph Configuration Files
+### 2.2. Graph Configuration Files
 
 Graph configuration files that determine how visualizations appear in the UI are located in:
 ```
@@ -43,9 +41,7 @@ studio/app/config/experiment_graphs.yaml  # For experiment-level visualizations
 studio/app/config/cell_graphs.yaml        # For cell-specific visualizations
 ```
 
-These files are loaded by the `load_graph_configs()` function in `expdb.py`.
-
-### Output File Organization
+### 2.3. Output File Organization
 
 When saving visualization files, follow these directory conventions:
 
@@ -57,28 +53,16 @@ When saving visualization files, follow these directory conventions:
   - Use for cell-specific visualizations
   - Create a dedicated directory if needed for organization
 
-Files within these directories should follow these naming conventions:
-
-- Experiment-level plots: `{name}.png`
-- Cell-specific plots: `{name}_{cell_index}.png`
-- Multi-file collections: `{name}_{component_index}_{type}.png`
-
-Always create thumbnails with the `.thumb.png` suffix for UI performance.
-
-### NWB Configuration
+### 2.4. NWB Configuration
 
 NWB schema definitions are defined in:
 ```
 studio/app/optinist/core/nwb/oristat.py
 ```
 
-This file defines the data types and shapes for NWB storage.
+## 3. Creating Backend Analysis Files
 
-## 1. Creating Backend Analysis Files
-
-Start by implementing the analysis algorithm that will generate your new visualization data.
-
-### 1.1: Implementation Overview
+### 3.1. Implementation Overview
 
 Before creating specific files, you should understand the basic components needed:
 
@@ -88,20 +72,8 @@ Before creating specific files, you should understand the basic components neede
 4. Updates to the StatData class to store and process your data
 5. NWB schema updates to ensure proper data storage
 
-These components work together to create a complete visualization pipeline.
+### 3.2. Create Analysis Module
 
-### 1.1.1: Create Analysis Module
-
-Create a new Python file in the studio/app/optinist/wrappers/expdb/ directory:
-
-```python
-# studio/app/optinist/wrappers/expdb/my_new_analysis.py
-
-import numpy as np
-import matplotlib.pyplot as plt
-```
-
-[rest of the content continues as in the original]
 Create a new Python file in the studio/app/optinist/wrappers/expdb/ directory:
 
 ```python
@@ -155,7 +127,6 @@ def my_new_analysis(
         }
     
     # Process data for your analysis
-    # This is where your core analysis algorithm goes
     my_result_data = process_my_data(fluorescence, params["threshold"])
     
     # Store results in StatData object
@@ -185,10 +156,6 @@ def process_my_data(data, threshold):
     """
     Process input data for the analysis
     
-    This function contains the core algorithm logic separated from the main function
-    for better code organization and testability. It takes raw fluorescence data and
-    applies normalization and processing steps to prepare it for visualization.
-    
     Parameters
     ----------
     data : numpy.ndarray
@@ -208,28 +175,13 @@ def process_my_data(data, threshold):
     processed_data = processed_data - np.mean(processed_data, axis=1, keepdims=True)
     processed_data = processed_data / np.std(processed_data, axis=1, keepdims=True)
     
+    # Apply threshold
+    processed_data[processed_data < threshold] = threshold
+    
     return processed_data
 ```
 
-After creating your analysis module, you'll need to update the `stat_file_converter.py` to include your new data in the stat output:
-
-```python
-# studio/app/optinist/wrappers/expdb/stat_file_converter.py
-
-def convert_stat_file(stat, **kwargs):
-    # ... existing code ...
-    
-    # Process the new data for each cell
-    for i in range(len(stat.my_data)):
-        (
-            stat.best_index[i],
-            stat.max_response[i],
-        ) = my_data_stats(stat.my_data[i])
-    
-    # ... rest of the function ...
-```
-
-### Step 1.2: Create Parameter File
+### 3.3. Create Parameter File
 
 Create a YAML parameter file to define default parameters:
 
@@ -246,7 +198,7 @@ units: "normalized"
 use_normalization: true
 ```
 
-### 1.3: Add Analysis Module to init file
+### 3.4. Add Analysis Module to Init File
 
 Next, register your analysis function in the component registry by adding it to the `__init__.py` file:
 
@@ -268,17 +220,11 @@ expdb_wrapper_dict = {
                 "conda_name": "expdb",  # Use appropriate conda environment
             },
         },
-        
-        # If your visualization should be part of the main analysis workflow:
-        "analysis_preset": {
-            # ... existing presets ...
-            # Only add here if this should run as part of the standard analysis
-        },
     },
 }
 ```
 
-### Step 1.4: Update StatData Class
+### 3.5. Update StatData Class
 
 Add new properties to the StatData class:
 
@@ -295,396 +241,6 @@ class StatData(BaseData):
         self.my_summary_value = np.full(self.ncells, np.NaN)
         self.index_responsive_cells = None
         self.ncells_responsive = None
-        
-    # Add a method to calculate statistics and prepare visualization data
-    def set_my_analysis_props(self, params=None):
-        """
-        Calculate statistics and prepare visualization data for my new analysis
-        
-        This method processes the raw data stored in my_new_metric to derive
-        additional metrics and prepare data structures for visualization. It's
-        designed to be called after my_new_metric has been populated by
-        the my_new_analysis function, typically during the batch processing
-        phase or when loading existing data for display.
-        
-        Parameters
-        ----------
-        params : dict, optional
-            Parameters to control the analysis behavior
-        """
-        # Set default parameters if needed
-        if params is None:
-            params = {"threshold": 0.5}
-        
-        # Calculate metrics based on raw data
-        self.my_summary_value = (self.my_new_metric - np.mean(self.my_new_metric)) / np.std(self.my_new_metric)
-        
-        # Identify responsive cells
-        self.index_responsive_cells = np.where(
-            (self.my_summary_value >= params["threshold"]) & (~np.isnan(self.my_summary_value)),
-            True,
-            False
-        )
-        self.ncells_responsive = np.sum(self.index_responsive_cells)
-        
-        # Create visualization data structures
-        self.my_primary_plot = LineData(
-            data=self.my_new_metric,
-            columns=np.linspace(0, 1, self.my_new_metric.shape[1]),
-            file_name="my_primary_plot",
-        )
-        
-        self.my_summary_plot = HistogramData(
-            data=self.my_summary_value[self.index_responsive_cells]
-            if np.any(self.index_responsive_cells)
-            else np.array([0]),
-            file_name="my_summary_plot",
-        )
-    
-    # ... existing methods ...
-    
-    @property
-    def nwb_dict_all(self) -> dict:
-        # ... existing code ...
-        
-        # Add your new properties to the NWB dictionary
-        nwb_dict.update(self.nwb_dict_my_new_analysis)
-        
-        return nwb_dict
-    
-    @property
-    def nwb_dict_my_new_analysis(self) -> dict:
-        """Return NWB dictionary for my new analysis"""
-        nwb_dict = {}
-        
-        if hasattr(self, "my_new_metric") and self.my_new_metric is not None:
-            nwb_dict["my_new_metric"] = self.my_new_metric
-        if hasattr(self, "my_summary_value") and self.my_summary_value is not None:
-            nwb_dict["my_summary_value"] = self.my_summary_value
-        if hasattr(self, "index_responsive_cells") and self.index_responsive_cells is not None:
-            nwb_dict["index_responsive_cells"] = self.index_responsive_cells
-            
-        return nwb_dict
-```
-
-For visualization, you can use existing dataclass plot types. These have save_plot functions. For example:
-
-```python
-# studio/app/common/dataclass/histogram.py or other appropriate file
-
-def save_plot(self, output_dir):
-    """Save a histogram visualization with thumbnail"""
-    plt.figure()
-    
-    # Create histogram
-    plt.hist(self.data, bins=20, alpha=0.7)
-    plt.title(self.file_name.replace('_', ' ').title())
-    plt.xlabel('Value')
-    plt.ylabel('Count')
-    plt.grid(True, alpha=0.3)
-    
-    # Save the plot
-    plot_file = join_filepath([output_dir, f"{self.file_name}.png"])
-    plt.savefig(plot_file, bbox_inches="tight")
-    plt.close()
-    
-    # Create thumbnail
-    save_thumbnail(plot_file)
-```
-
-### Step 1.5: Update NWB Schema
-
-Add your new data types to the NWB schema:
-
-```python
-# studio/app/optinist/core/nwb/oristat.py
-
-# Define types for your new analysis raw data
-MY_NEW_ANALYSIS_TYPES = {
-    "my_new_metric": ("float", (None, None)),
-    "my_summary_value": ("float", (None,)),
-    "index_responsive_cells": ("bool", (None,)),
-    "ncells_responsive": "int",
-}
-
-# Define types for visualization properties
-MY_NEW_ANALYSIS_PROPS = {
-    "my_primary_plot": ("float", (None, None)),
-    "my_summary_plot": ("float", (None, None)),
-}
-
-# Update existing property dictionaries if needed
-FILE_CONVERT_PROPS = {
-    # ... existing properties ...
-    "my_primary_plot": ("float", (None, None)),
-    "my_summary_plot": ("float", (None, None)),
-}
-
-# Add your types to the oristat_ext definition
-oristat_ext = NWBGroupSpec(
-    datasets=[
-        # ... existing datasets ...
-        *get_dataset_list(MY_NEW_ANALYSIS_TYPES),
-        *get_dataset_list(MY_NEW_ANALYSIS_PROPS),
-    ],
-    name="oristats",
-    neurodata_type_def="Oristats",
-    neurodata_type_inc="NWBDataInterface",
-)
-```
-
-## 2. Integrate with Batch Processing
-
-Now, let's integrate your new analysis with the batch processing pipeline so that plots are generated automatically.
-
-### 2.1 Overview of the Analysis Pipeline
-
-The OptiNiSt analysis pipeline has several key components that work together:
-
-```
-[Batch Runner] → [Batch Unit] → [Analysis Functions] → [Data Storage] → [Frontend]
-```
-
-### Key Components and Their Roles
-
-A. **Batch Runner** (`batch_runner.py`)
-   - Orchestrates the batch processing pipeline
-   - Handles locking to prevent concurrent processing
-   - Calls methods in Batch Unit for actual processing
-
-B. **Batch Unit** (`batch_unit.py`)
-   - Contains methods for each processing step
-   - Manages file paths and directory creation
-   - Calls individual analysis functions
-   - Saves visualization outputs
-
-C. **Analysis Functions** (Your `my_new_analysis.py`)
-   - Process data and calculate metrics
-   - Update StatData properties
-   - Create visualization objects
-   - Return results for storage
-
-D. **StatData Class** (`stat.py`)
-   - Central data structure for analysis results
-   - Stores raw data, metrics, and visualization objects
-   - Provides methods for NWB storage
-
-E. **Data Routing** (`__init__.py`, `analyze_stats.py`)
-   - `__init__.py` registers functions in component registry
-   - `analyze_stats.py` combines results from multiple analyses
-
-F. **Frontend Configuration** (`experiment_graphs.yaml`, `cell_graphs.yaml`)
-   - Defines how visualizations appear in the UI
-   - Maps file paths to UI components
-
-### How Data Flows Through the Pipeline
-
-When adding a new visualization, here's how data flows through the system:
-
-1. `batch_runner.py` initiates a batch job for an experiment
-2. `batch_unit.py` loads data and calls your analysis function
-3. Your function processes data and returns results
-4. `batch_unit.py` saves visualization files to disk
-5. `batch_unit.py` updates the NWB file with your data
-6. When the frontend requests experiment data, `expdb.py` creates URLs for your visualizations
-7. The frontend displays your visualizations in the UI
-
-### Return Values and Their Usage
-
-The return value from your analysis function is critical:
-
-```python
-return {
-    "stat": stat,                                 # Updated StatData object
-    "my_primary_plot": stat.my_primary_plot,      # Primary visualization
-    "my_summary_plot": stat.my_summary_plot,      # Summary visualization
-    "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},  # NWB data
-}
-```
-
-- `stat` is used for further processing in the pipeline
-- Named values are used when including your analysis in `analyze_stats.py`
-- `nwbfile` is used to update the NWB file with your data
-
-### 2.2: Data and Visualization Patterns
-
-Understanding the relationship between data properties and visualization objects is important for successful implementation. This section clarifies this relationship.
-
-### Common Data and Visualization Patterns
-
-The OptiNiSt framework uses several patterns for storing and visualizing data:
-
-A. **Raw Data Properties**: Store the raw analysis results
-   ```python
-   self.my_new_metric = processed_data  # Raw numerical data
-   ```
-
-B. **Metric Properties**: Store derived metrics based on raw data
-   ```python
-   self.my_summary_value = np.mean(self.my_new_metric, axis=1)  # Single value per cell
-   ```
-
-C. **Visualization Objects**: Special objects that know how to save themselves as plots
-   ```python
-   self.my_primary_plot = LineData(data=self.my_new_metric, file_name="my_primary_plot")
-   ```
-
-D. **Property Setting Methods**: Methods that calculate metrics and create visualization objects
-   ```python
-   def set_my_analysis_props(self):
-       """Calculate metrics and prepare visualizations"""
-       # Calculate metrics
-       self.my_summary_value = np.mean(self.my_new_metric, axis=1)
-       
-       # Create visualization objects
-       self.my_primary_plot = LineData(
-           data=self.my_new_metric,
-           file_name="my_primary_plot"
-       )
-   ```
-
-### When to Use Different Pattern Types
-
-- **Properties vs. Methods**:
-  - Use direct property assignment for raw data storage during analysis
-  - Use methods for calculating derived metrics and creating visualization objects
-  - Methods provide cleaner organization and can be called at different points
-
-- **NWB Dictionary Methods**:
-  - `nwb_dict_all`: Aggregates all data for complete NWB storage
-  - `nwb_dict_my_new_analysis`: Provides only your analysis data for selective storage
-
-- **Visualization Objects**:
-  - Create during property setting methods
-  - Use standard classes like `LineData`, `HistogramData` when possible
-  - Implement custom visualization classes if needed
-
-### Example Workflow
-
-Here's how the patterns work together in a typical workflow:
-
-1. Your analysis function processes data and stores raw results as properties
-2. Your property setting method calculates metrics and creates visualization objects
-3. The batch unit calls your analysis function during processing
-4. The batch unit also ensures visualization objects' `save_plot` methods are called
-5. Your NWB dictionary methods include your data in the NWB file
-6. The frontend configuration connects your saved plots to the UI
-
-This separation of concerns allows for flexible, maintainable code that follows the project's design patterns.
-
-If your analysis uses existing data classes like LineData or HistogramData, they likely already have save_plot methods. If not, you may need to add them:
-
-```python
-# studio/app/common/dataclass/my_data_class.py
-
-def save_plot(self, output_dir):
-    """Save visualization as PNG file with thumbnail"""
-    plt.figure()
-    
-    # Create your plot using matplotlib
-    plt.plot(self.data)
-    plt.title(self.file_name)
-    
-    # Save the plot
-    plot_file = join_filepath([output_dir, f"{self.file_name}.png"])
-    plt.savefig(plot_file, bbox_inches="tight")
-    plt.close()
-    
-    # Create thumbnail (important!)
-    save_thumbnail(plot_file)
-```
-
-### 2.3: Integrating with the Batch Processing Workflow
-
-After creating your analysis function and implementing the necessary batch unit methods (as described in sections 2.1 and 2.2), you need to ensure your method is called at the appropriate point in the processing workflow.
-
-#### 2.3.1: Processing Flow Integration Points
-
-There are two main locations where you can integrate your analysis:
-
-1. **In `generate_plots_using_cnmf_info`**: For analyses that require CNMF data
-   ```python
-   def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
-       # Add your analysis method here
-       self.generate_my_new_analysis(stat_data, cnmf_info)
-   ```
-
-2. **In `generate_statdata`**: For analyses that only depend on StatData
-   ```python
-   def generate_statdata(self) -> StatData:
-       # If your analysis depends only on stat data
-       self.generate_my_new_analysis(stat, {})
-   ```
-
-#### 2.3.2: Updating the Analysis Pipeline
-
-To include your analysis in the standard analysis workflow, update `analyze_stats.py`:
-
-```python
-def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwargs):
-    # Add your analysis to the pipeline
-    stat = my_new_analysis(stat, output_dir, params).get("stat")
-    
-    return {
-        "stat": stat,
-        # Include your visualizations in the return dictionary
-        "my_primary_plot": stat.my_primary_plot,
-        "my_summary_plot": stat.my_summary_plot,
-        "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
-    }
-```
-
-At this point, you can run batch processing and manually check the output directory to see if your plots are being generated correctly.
-
-## 3. Data Storage and Retrieval
-
-To ensure your new metrics and visualizations are properly stored and can be retrieved later, update the following components:
-
-### Step 3.1: Update analyze_stats.py for Data Retrieval
-
-```python
-# studio/app/optinist/wrappers/expdb/analyze_stats.py
-
-def analyze_stats(
-    stat,
-    **kwargs,
-) -> dict:
-    """Return analysis results for display"""
-    return {
-        # ... existing returns ...
-        "my_primary_plot": stat.my_primary_plot,
-        "my_summary_plot": stat.my_summary_plot,
-        "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
-    }
-```
-
-### Step 3.2: Add Custom Directories (Optional)
-
-If your analysis requires special directories (like component-specific plots), add them to the ExpDbPath class:
-
-```python
-# studio/app/optinist/core/expdb/batch_unit.py
-
-class ExpDbPath:
-    def __init__(self, ... ):
-        # ... existing code ...
-        
-        # Add custom directories if needed
-        self.my_special_dir = join_filepath([self.output_dir, "my_special_plots"])
-```
-
-Make sure to create these directories before saving:
-
-```python
-def generate_my_new_analysis(self, stat_data, cnmf_info):
-    # ... existing code ...
-    
-    for expdb_path in self.expdb_paths:
-        # Create custom directory
-        create_directory(expdb_path.my_special_dir)
-        
-        # Save specialized plots
-        # ...
 ```
 
 ## 4. Graph Implementations
@@ -762,52 +318,92 @@ Add properties and methods to the StatData class to handle your experiment-speci
 
 class StatData(BaseData):
     def __init__(self, data_table=None, **kwargs):
-        # ... existing code ...
+        super().__init__(**kwargs)
         
-        # Initialize properties for experiment-specific analysis
-        self.experiment_metric = None
-        self.experiment_summary = None
+        # Initialize core properties
+        self.data_table = data_table
+        self.ncells = len(data_table) if data_table is not None else 0
         
-    def set_experiment_analysis_props(self, params=None):
+        # Initialize properties for your new analysis
+        self.my_new_metric = None
+        self.my_new_value = np.full(self.ncells, np.NaN)
+        self.my_summary_value = np.full(self.ncells, np.NaN)
+        self.index_responsive_cells = None
+        self.ncells_responsive = None
+        
+    def set_my_analysis_props(self, params=None):
         """
-        Calculate experiment-level metrics and prepare visualization data
-        
-        This method processes the raw data and prepares visualization objects.
-        It's designed to be called after the raw data properties have been
-        populated by the experiment analysis function.
+        Calculate statistics and prepare visualization data for my new analysis
         
         Parameters
         ----------
         params : dict, optional
             Parameters to control the analysis behavior
         """
-        if self.experiment_metric is None:
+        # Set default parameters if needed
+        if params is None:
+            params = {"threshold": 0.5}
+        
+        # Ensure we have data to process
+        if self.my_new_metric is None:
             return
             
-        # Create visualization objects
-        self.experiment_summary = LineData(
-            data=self.experiment_metric,
-            file_name="experiment_summary"
+        # Calculate metrics based on raw data
+        self.my_summary_value = np.mean(self.my_new_metric, axis=1)
+        self.my_summary_value = (self.my_summary_value - np.mean(self.my_summary_value)) / np.std(self.my_summary_value)
+        
+        # Identify responsive cells
+        self.index_responsive_cells = np.where(
+            (self.my_summary_value >= params["threshold"]) & (~np.isnan(self.my_summary_value)),
+            True,
+            False
         )
-    
-    # ... existing methods ...
+        self.ncells_responsive = np.sum(self.index_responsive_cells)
+        
+        # Create visualization data structures
+        self.my_primary_plot = LineData(
+            data=self.my_new_metric,
+            columns=np.linspace(0, 1, self.my_new_metric.shape[1]),
+            file_name="my_primary_plot",
+        )
+        
+        # Only include responsive cells in the summary plot
+        if np.any(self.index_responsive_cells):
+            histogram_data = self.my_summary_value[self.index_responsive_cells]
+        else:
+            histogram_data = np.array([0])
+            
+        self.my_summary_plot = HistogramData(
+            data=histogram_data,
+            file_name="my_summary_plot",
+        )
     
     @property
     def nwb_dict_all(self) -> dict:
-        # ... existing code ...
+        """Return complete NWB dictionary for all properties"""
+        nwb_dict = {}
         
-        # Add experiment-specific properties
-        nwb_dict.update(self.nwb_dict_experiment_analysis)
+        # Add core properties
+        # ...existing code here...
+        
+        # Add your new properties to the NWB dictionary
+        nwb_dict.update(self.nwb_dict_my_new_analysis)
         
         return nwb_dict
     
     @property
-    def nwb_dict_experiment_analysis(self) -> dict:
-        """Return NWB dictionary for experiment analysis"""
+    def nwb_dict_my_new_analysis(self) -> dict:
+        """Return NWB dictionary for my new analysis"""
         nwb_dict = {}
         
-        if hasattr(self, "experiment_metric") and self.experiment_metric is not None:
-            nwb_dict["experiment_metric"] = self.experiment_metric
+        if hasattr(self, "my_new_metric") and self.my_new_metric is not None:
+            nwb_dict["my_new_metric"] = self.my_new_metric
+        if hasattr(self, "my_summary_value") and self.my_summary_value is not None:
+            nwb_dict["my_summary_value"] = self.my_summary_value
+        if hasattr(self, "index_responsive_cells") and self.index_responsive_cells is not None:
+            nwb_dict["index_responsive_cells"] = self.index_responsive_cells
+        if hasattr(self, "ncells_responsive") and self.ncells_responsive is not None:
+            nwb_dict["ncells_responsive"] = self.ncells_responsive
             
         return nwb_dict
 ```
@@ -1030,22 +626,46 @@ Use the multi-component approach when your analysis produces:
 First, modify your analysis function to generate multiple PNG files with a consistent naming pattern:
 
 ```python
-def generate_multi_component_visualization(data, output_dir):
-    # For each component, generate a separate image
+def generate_multi_component_visualization(self, data, output_dir, n_components=5):
+    """Generate multiple component visualizations"""
+    
+    # For each component, generate a separate visualization
     for i in range(n_components):
-        plt.figure()
+        # Process this component (for example, PCA components)
+        component_data = data[:, i]
         
-        # Plot this component
-        plt.plot(data[i])
-        plt.title(f"Component {i+1}")
+        # Generate spatial map
+        plt.figure(figsize=(8, 6))
+        plt.imshow(component_data.reshape(self.height, self.width), cmap='viridis')
+        plt.colorbar(label='Weight')
+        plt.title(f"Component {i+1} Spatial Map")
         
-        # Save with consistent naming pattern
-        component_path = join_filepath([output_dir, f"my_component_{i+1}_plot.png"])
-        plt.savefig(component_path, bbox_inches="tight")
+        # Save spatial component
+        spatial_path = join_filepath(
+            [output_dir, f"my_component_{i+1}_spatial.png"]
+        )
+        plt.savefig(spatial_path, bbox_inches="tight", dpi=100)
         plt.close()
         
-        # Always create thumbnails
-        save_thumbnail(component_path)
+        # Create thumbnail
+        save_thumbnail(spatial_path)
+        
+        # Generate time course
+        plt.figure(figsize=(10, 4))
+        plt.plot(self.time_axis, self.time_courses[i], 'k-')
+        plt.title(f"Component {i+1} Time Course")
+        plt.xlabel("Time (s)")
+        plt.ylabel("Amplitude")
+        
+        # Save time component
+        time_path = join_filepath(
+            [output_dir, f"my_component_{i+1}_time.png"]
+        )
+        plt.savefig(time_path, bbox_inches="tight", dpi=100)
+        plt.close()
+        
+        # Create thumbnail
+        save_thumbnail(time_path)
 ```
 
 #### Step 4.3.2: Register Multi-Component Configuration
