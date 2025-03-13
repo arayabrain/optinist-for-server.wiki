@@ -290,6 +290,7 @@ def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwar
         # Update NWB file outputs
         "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
     }
+```
 
 ## 4. Graph Implementations
 
