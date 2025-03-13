@@ -493,29 +493,91 @@ def generate_my_new_analysis(self, stat_data, cnmf_info):
         # ...
 ```
 
-## 4. Frontend Integration
+## 4. Cell-Specific Graph Implementation
+
+Cell-specific graphs require special handling as they need to be generated for each cell. Here's how to implement them properly:
+
+### Step 4.1: Generate Cell-Specific Plots
+
+In your batch processing, generate individual files for each cell:
+
+```python
+# studio/app/optinist/core/expdb/batch_unit.py
+
+def generate_my_cell_plots(self):
+    self.logger_.info("process 'generate_my_cell_plots' start.")
+    
+    # Create directories
+    for expdb_path in self.expdb_paths:
+        create_directory(join_filepath([expdb_path.output_dir, "cellplots"]))
+    
+    # Load data
+    _, _, ncells = self.load_raw_cellmask_data()
+    
+    # Generate plots for each cell
+    for i in range(ncells):
+        # Create plot for this specific cell
+        cell_plot = np.zeros((100, 100))  # Example data
+        
+        # Save the plot with cell index in filename
+        for expdb_path in self.expdb_paths:
+            save_image_with_thumb(
+                join_filepath([expdb_path.output_dir, "cellplots", f"my_cell_plot_{i}.png"]),
+                cell_plot,
+            )
+
+Step 4.2: Access Cell-Specific Plots in the Frontend
+The get_cell_urls function in expdb.py will automatically create URLs for these plots based on the configuration in cell_graphs.yaml:
+pythonCopy# This function is already implemented in expdb.py
+def get_cell_urls(source, exp_dir, index: int, params=None):
+    return [
+        ImageInfo(urls=[f"{exp_dir}/{v['dir']}/{k}_{index}.png"], params=params)
+        for k, v in source.items()
+    ]
+
+Step 4.2: Access Cell-Specific Plots in the Frontend
+The get_cell_urls function in expdb.py will automatically create URLs for these plots based on the configuration in cell_graphs.yaml:
+pythonCopy# This function is already implemented in expdb.py
+def get_cell_urls(source, exp_dir, index: int, params=None):
+    return [
+        ImageInfo(urls=[f"{exp_dir}/{v['dir']}/{k}_{index}.png"], params=params)
+        for k, v in source.items()
+    ]
+
+## 5. Frontend Integration
 
 Once your backend implementation is working correctly, you can integrate your plots into the frontend:
 
-### Step 4.1: Register Plots in expdb.py
+### Step 5.1: Register Plots in Configuration Files
 
-Add your plots to the appropriate graph dictionaries:
+Your new visualizations need to be registered in the appropriate YAML configuration files:
 
-```python
-# studio/app/optinist/routers/expdb.py
+#### For Experiment-Level Graphs:
 
-EXPERIMENT_GRAPHS = {
-    # ... existing entries ...
-    "my_primary_plot": {"title": "My Primary Visualization", "dir": "plots"},
-    "my_summary_plot": {"title": "My Summary Statistics", "dir": "plots"},
-}
+Add your plot to the `experiment_graphs.yaml` file:
 
-# If it's a cell-specific plot, add it to CELL_GRAPHS too
-CELL_GRAPHS = {
-    # ... existing entries ...
-    "my_primary_plot": {"title": "My Primary Visualization", "dir": "plots"},
-}
+```yaml
+# studio/app/optinist/routers/params/experiment_graphs.yaml
+
+# Add your new experiment-level plot
+my_primary_plot:
+  title: "My Primary Visualization"
+  dir: "plots"
+  type: "single"
+
+my_summary_plot:
+  title: "My Summary Statistics"
+  dir: "plots"
+  type: "single"
 ```
+#### For Cell-Level Graphs:
+
+# studio/app/optinist/routers/params/cell_graphs.yaml
+
+# Add your new cell-specific plot
+my_cell_plot:
+  title: "My Cell Analysis"
+  dir: "cellplots"
 
 **Glossary:**
 - **CNMF**: A region of interest (ROI) extraction algorithm included in the main workflow.
