@@ -16,7 +16,7 @@ When adding new visualizations, you'll need to modify more files than initially 
 - `studio/app/optinist/core/expdb/batch_unit.py` - Add methods to generate plots during batch processing
 - `studio/app/optinist/wrappers/expdb/analyze_stats.py` - Integrate your analysis into the main analysis pipeline
 - `studio/app/optinist/wrappers/expdb/__init__.py` - Register your analysis function in the component registry
-- `studio/app/config/experiment_graphs.yaml` - Register experiment-level visualizations
+- `studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml` - Register experiment-level visualizations
 - `studio/app/config/cell_graphs.yaml` - Register cell-specific visualizations (if applicable)
 
 **Files You May Need to Modify (Context-Dependent):**
@@ -37,8 +37,8 @@ studio/app/optinist/wrappers/expdb/params/my_new_analysis.yaml
 
 Graph configuration files that determine how visualizations appear in the UI are located in:
 ```
-studio/app/config/experiment_graphs.yaml  # For experiment-level visualizations
-studio/app/config/cell_graphs.yaml        # For cell-specific visualizations
+studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml  # For experiment-level visualizations
+studio/app/optinist/wrappers/expdb/params/cell_graphs.yaml        # For cell-specific visualizations
 ```
 
 ### 2.3. Output File Organization
@@ -259,7 +259,6 @@ def my_new_analysis(stat, cnmf_info, output_dir, params=None, **kwargs):
         "stat": stat,
         "my_primary_plot": stat.my_primary_plot,
         "my_summary_plot": stat.my_summary_plot,
-        # ...
     }
 
 ### 3.7. Integrate with analyze_stats.py Pipeline
@@ -561,7 +560,7 @@ def generate_plots_using_cnmf_info(self, stat_data, cnmf_info):
 Register your experiment-specific visualization in the experiment_graphs.yaml file:
 
 ```yaml
-# studio/app/config/experiment_graphs.yaml
+# studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml
 
 experiment_summary:
   title: "Experiment Summary"  # Display name in UI
@@ -722,7 +721,7 @@ def generate_multi_component_visualization(self, data, output_dir, n_components=
 In your `experiment_graphs.yaml` file, register your visualization with the special `multi` type and a file pattern:
 
 ```yaml
-# studio/app/config/experiment_graphs.yaml
+# studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml
 my_components:
   title: "My Analysis Components"  # Display name in UI
   dir: "plots"                     # Directory containing images
@@ -913,7 +912,7 @@ Your visualizations need to be registered in the YAML configuration files:
 
 #### For Experiment-Level Visualizations:
 
-Update `studio/app/config/experiment_graphs.yaml`:
+Update `studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml`:
 
 ```yaml
 # Add your experiment-level visualizations
