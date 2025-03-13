@@ -243,6 +243,55 @@ class StatData(BaseData):
         self.ncells_responsive = None
 ```
 
+### 3.6 Calling set_props Methods
+
+The `set_my_analysis_props()` and similar methods you add to the StatData class aren't called automatically. They must be explicitly called in your analysis function:
+
+```python
+def my_new_analysis(stat, cnmf_info, output_dir, params=None, **kwargs):
+    # Process data and store results in stat object
+    stat.my_new_metric = process_my_data(...)
+    
+    # Now call your set_props method to prepare visualization data
+    stat.set_my_analysis_props(params)
+    
+    return {
+        "stat": stat,
+        "my_primary_plot": stat.my_primary_plot,
+        "my_summary_plot": stat.my_summary_plot,
+        # ...
+    }
+
+### 3.7. Integrate with analyze_stats.py Pipeline
+
+Your new analysis must be properly integrated into the main analysis pipeline in `analyze_stats.py`. Without this integration, your function will never be called during processing.
+
+```python
+# studio/app/optinist/wrappers/expdb/analyze_stats.py
+
+def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwargs) -> dict:
+    # The existing analysis chain
+    stat = stat_file_convert(expdb, output_dir, params).get("stat")
+    stat = anova1_mult(stat, output_dir, params).get("stat")
+    stat = vector_average(stat, output_dir, params).get("stat")
+    stat = curvefit_tuning(stat, output_dir, params).get("stat")
+    
+    # ADD YOUR NEW ANALYSIS FUNCTION HERE
+    # If your function needs CNMF data or other new data types, you'll need to modify this function 
+    # to accept and pass that data
+    stat = my_new_analysis(stat, output_dir, params).get("stat")
+    
+    # Update the return dictionary to include your new properties
+    return {
+        "stat": stat,
+        "tuning_curve": stat.tuning_curve,
+        # Add your new visualization properties here
+        "my_primary_plot": stat.my_primary_plot,
+        "my_summary_plot": stat.my_summary_plot,
+        # Update NWB file outputs
+        "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
+    }
+
 ## 4. Graph Implementations
 
 ### 4.1: Generate Experiment-Specific Plots
@@ -730,7 +779,44 @@ def get_experiment_urls(source, exp_dir, params=None):
 
 This code finds all matching files and bundles them into a single `ImageInfo` object with multiple URLs.
 
-#### Step 4.3.4: Batch Processing Integration
+### 4.3.4: Thumbnail Generation
+
+When saving visualization files, thumbnail generation is **required**, not optional. Thumbnails are critical for UI performance as they're used for preview and navigation in the interface.
+
+```python
+save_thumbnail(plot_path)  # After saving with matplotlib
+```
+
+#### Step 4.3.5: Batch Processing Integration
+
+The batch processing system involves two key components:
+
+1. **batch_unit.py**: Defines methods for processing individual experiments
+2. **batch_runner.py**: Orchestrates the execution of batch units across multiple experiments
+
+When you add visualization methods to `batch_unit.py`, they must be called from within the execution flow. The most common place is in the `generate_plots_using_cnmf_info` method:
+
+```python
+# studio/app/optinist/core/expdb/batch_unit.py
+
+def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
+    self.logger_.info("process 'generate_plots_using_cnmf_info' start.")
+
+    # Existing methods
+    pca_results = pca_analysis(...)
+    
+    # Call your new visualization methods here
+    self.generate_my_experiment_analysis(stat_data, cnmf_info)
+    
+    # Save plots for each path
+    for expdb_path in self.expdb_paths:
+        create_directory(expdb_path.plot_dir)
+        
+        # Save your plot objects
+        stat_data.my_primary_plot.save_plot(expdb_path.plot_dir)
+        stat_data.my_summary_plot.save_plot(expdb_path.plot_dir)
+
+```
 
 Make sure your analysis function is properly integrated with the batch processing system:
 
@@ -891,6 +977,24 @@ If your visualizations don't appear:
 - Verify that your plot names in code match those in the YAML configuration
 - Ensure your plots are being saved to the correct directories with correct filenames
 
+
+### 5.4. Note on the Property-Path-Config Connection
+
+To successfully integrate your visualizations with the frontend, you must understand the crucial connection between:
+
+1. **StatData Properties**: The property names in your StatData class (e.g., `my_primary_plot`)
+2. **File System Paths**: The paths and filenames where visualizations are saved (e.g., `plots/my_primary_plot.png`)
+3. **YAML Configuration Entries**: The entries in `experiment_graphs.yaml` or `cell_graphs.yaml` (e.g., `my_primary_plot: { title: "My Plot", dir: "plots" }`)
+
+These three elements must align precisely:
+- The property name and YAML key should match exactly
+- The directory in the YAML must match where your files are saved
+- The filename should match the pattern expected by the frontend:
+  - Experiment graphs: `{property_name}.png`
+  - Cell graphs: `{property_name}_{cell_index}.png`
+  - Multi-component: Must match the pattern specified in YAML
+
+Misalignment between these elements is the most common cause of visualizations not appearing in the UI.
 
 **Glossary:**
 - **CNMF**: A region of interest (ROI) extraction algorithm included in the main workflow.
