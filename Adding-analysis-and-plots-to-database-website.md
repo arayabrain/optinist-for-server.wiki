@@ -2,7 +2,7 @@
 
 This guide walks through the process of adding new visualizations to OptiNiSt Digital Marmoset Database website.
 
-## 1. Complete File Structure Updates
+# 1. Complete File Structure Updates
 
 When adding new visualizations, you'll need to modify more files than initially listed. Here's a comprehensive list of files to update:
 
@@ -749,19 +749,19 @@ If your visualizations don't appear:
 - For cell plots, confirm the naming pattern `{name}_{cell_index}.png` is followed
 - For multi-component plots, verify the glob pattern in your YAML matches the filenames
 
-## 5. Frontend Integration
+# 5. Frontend Integration
 
 Once your backend implementation is working correctly, you can integrate your plots into the frontend:
 
-## Complete Frontend Integration
+## 5.1. Complete Frontend Integration
 
 The frontend integration requires updates to configuration files and understanding how visualization data flows to the UI.
 
-### Step 5.1: Register Plots in Configuration Files
+## 5.2 Register Plots in Configuration Files
 
 Your visualizations need to be registered in the YAML configuration files:
 
-#### For Experiment-Level Visualizations:
+### 5.2.1 For Experiment-Level Visualizations:
 
 Update `studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml`:
 
@@ -785,7 +785,7 @@ my_component_collection:
   pattern: "my_component_*_plot.png"  # Pattern to match multiple files
 ```
 
-#### For Cell-Level Visualizations:
+### 5.2.2 For Cell-Level Visualizations:
 
 Update `studio/app/config/cell_graphs.yaml`:
 
@@ -796,7 +796,7 @@ my_cell_plot:
   dir: "cellplots"                  # Directory where plot is saved
 ```
 
-### Step 5.2: Understanding the Frontend Data Flow
+## 5.3: Understanding the Frontend Data Flow
 
 The YAML files you've modified are loaded by the following process:
 
@@ -813,7 +813,7 @@ The configuration structure directly affects how visualizations appear in the UI
 - For cell graphs, the format `{name}_{cell_index}.png` is expected
 - For experiment graphs, the format `{name}.png` is expected
 
-### Step 5.3: Testing Your Frontend Integration
+## 5.4: Testing Your Frontend Integration
 
 To test if your visualization appears correctly:
 
@@ -828,7 +828,7 @@ If your visualizations don't appear:
 - Ensure your plots are being saved to the correct directories with correct filenames
 
 
-### 5.4. Note on the Property-Path-Config Connection
+## 5.5. Note on the Property-Path-Config Connection
 
 To successfully integrate your visualizations with the frontend, you must understand the crucial connection between:
 
@@ -846,7 +846,7 @@ These three elements must align precisely:
 
 Misalignment between these elements is the most common cause of visualizations not appearing in the UI.
 
-**Glossary:**
+# 6 Glossary:
 - **CNMF**: A region of interest (ROI) extraction algorithm included in the main workflow.
 - **NWB**: Neuroscience Without Borders, a standardized saving framework for neuroscience data.
 
