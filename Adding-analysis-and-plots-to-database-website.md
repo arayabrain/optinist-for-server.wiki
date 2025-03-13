@@ -965,7 +965,88 @@ These three elements must align precisely:
 
 Misalignment between these elements is the most common cause of visualizations not appearing in the UI.
 
-# 6 Glossary:
+## 6. Example of all files related to one plot type
+
+### 6.1. Backend Components
+
+#### StatData Class (`studio/app/optinist/dataclass/stat.py`)
+- **`__init__`**: Initializes stat data with arrays for analysis results
+- **`set_anova_props`**: Creates PlotData objects for ANOVA visualization (direction_responsivity_ratio, orientation_responsivity_ratio, direction_selectivity, orientation_selectivity, best_responsivity)
+- **`fill_nan_with_none`**: Utility for database storage of NaN values
+
+#### Analysis Pipeline
+
+##### Main Orchestrator (`studio/app/optinist/wrappers/expdb/analyze_stats.py`)
+- **`analyze_stats`**: Main orchestrator that calls stat_file_convert, anova1_mult, vector_average, and curvefit_tuning
+
+##### ANOVA Analysis (`studio/app/optinist/wrappers/expdb/anova1_mult.py`)
+- **`anova1_mult`**: Performs ANOVA analysis on orientation/direction data
+- **`multi_compare`**: Helper for multiple comparisons with Tukey test
+
+##### Data Preparation (`studio/app/optinist/wrappers/expdb/stat_file_convert.py`)
+- **`stat_file_convert`**: Prepares raw data for analysis
+- **`detrend_tc`**: Detrends time courses
+- **`sort_tc`**: Sorts time courses by stimulus
+- **`get_data_tables`**: Extracts data tables for analysis
+- **`dir_index`**: Calculates direction selectivity indices
+- **`get_stat_data`**: Creates StatData object
+
+#### Batch Processing
+
+##### Batch Unit (`studio/app/optinist/core/expdb/batch_unit.py`)
+- **`generate_statdata`**: Calls analyze_stats to generate StatData
+- **`generate_plots`**: Saves visualization plots to disk
+- **`save_nwb`**: Saves data to NWB format
+
+##### Batch Runner (`studio/app/optinist/core/expdb/batch_runner.py`)
+- **`__process_dataset_registration`**: Orchestrates analysis pipeline
+- **`__process_datasets`**: Processes multiple datasets
+
+#### Database Integration (`studio/app/optinist/core/expdb/crud_cells.py`)
+- **`bulk_insert_cells`**: Stores analysis results in database
+
+#### Utility Functions
+- **`join_filepath`** (`studio/app/common/core/utils/filepath_creater.py`): Utility for creating file paths
+- **`create_directory`** (`studio/app/common/core/utils/filepath_creater.py`): Creates directories for output files
+- **`save_thumbnail`** (`studio/app/common/dataclass/utils.py`): Creates thumbnail images for plots
+
+### 6.2. Configuration Files
+
+#### Analysis Parameters
+- **`anova1_mult.yaml`** (`studio/app/optinist/wrappers/expdb/anova1_mult.yaml`): Contains parameters for ANOVA analysis (p_value_threshold, r_best_threshold, si_threshold)
+- **`analyze_stats.yaml`** (`studio/app/optinist/wrappers/expdb/analyze_stats.yaml`): Contains parameters for the full analysis pipeline
+
+#### UI Configuration
+- **`experiment_graphs.yaml`**: Defines which graphs appear in the UI including:
+  - direction_responsivity_ratio
+  - orientation_responsivity_ratio
+  - direction_selectivity
+  - orientation_selectivity
+  - best_responsivity
+
+### 6.3. Frontend Components
+
+#### API Endpoints (`studio/app/optinist/routers/expdb.py`)
+- **`search_public_experiments`**: API endpoint for retrieving experiments
+- **`search_db_experiments`**: API endpoint for database experiments
+- **`get_experiment_urls`**: Generates URLs for experiment plots
+- **`experiment_transformer`**: Transforms experiment data for frontend
+
+#### UI Components (`frontend/src/components/Database/DatabaseExperiments.tsx`)
+- **`getColumns`**: Creates columns for data grid including visualization links
+- **`handleOpenDialog`**: Opens image viewer for plots
+- **`render`**: Renders the experiment data grid
+
+### 6.4. Data Flow Summary
+
+The ANOVA1_mult results flow through these components:
+1. Raw data is analyzed by `anova1_mult` function
+2. Results are stored in StatData object
+3. StatData's `set_anova_props` creates visualization objects
+4. `generate_plots` saves these visualizations as PNG files
+5. `get_experiment_urls` constructs URLs to these files
+6. Frontend DataGrid displays them with thumbnails
+# 7 Glossary:
 - **CNMF**: A region of interest (ROI) extraction algorithm included in the main workflow.
 - **NWB**: Neuroscience Without Borders, a standardized saving framework for neuroscience data.
 
