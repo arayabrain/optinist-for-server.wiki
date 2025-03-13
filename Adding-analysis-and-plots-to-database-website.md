@@ -260,7 +260,7 @@ def my_new_analysis(stat, cnmf_info, output_dir, params=None, **kwargs):
         "my_primary_plot": stat.my_primary_plot,
         "my_summary_plot": stat.my_summary_plot,
     }
-
+```
 ### 3.7. Integrate with analyze_stats.py Pipeline
 
 Your new analysis must be properly integrated into the main analysis pipeline in `analyze_stats.py`. Without this integration, your function will never be called during processing.
