@@ -41,6 +41,7 @@ units: "normalized"
 
 # Additional options
 use_normalization: true
+```
 
 ### 2.2. Graph Configuration Files
 
@@ -68,14 +69,13 @@ NWB schema definitions are defined in:
 ```
 studio/app/optinist/core/nwb/oristat.py
 ```
+# 3. Visualization Types
 
-# 3 Visualization types
+There are 3 main types of visualization that will be covered:
 
-There are 3 main types of visualization that will be covered
-
- - Experiment-Level Visualizations
- - Cell-Level Visualizations
- - Multi-plot Visualizations
+- Experiment-Level Visualizations
+- Cell-Level Visualizations
+- Multi-plot Visualizations
 
 ## 3.1. Experiment-Level Visualizations
 
@@ -89,7 +89,7 @@ Before creating specific files, you should understand the basic components neede
 
 Experiment-level visualizations process data from the entire experiment to create summaries, metrics, and insights that apply to the complete dataset.
 
-#### 3.1.1. Analysis Function Structure
+### 3.1.1. Analysis Function Structure
 
 Create a single analysis function that handles experiment-wide data processing:
 
@@ -174,7 +174,7 @@ def my_new_analysis(
     }
 ```
 
-#### 3.1.2. StatData Class Updates
+### 3.1.2. StatData Class Updates
 
 Add properties to StatData class to store experiment-level metrics:
 
@@ -226,8 +226,7 @@ class StatData(BaseData):
         return nwb_dict
 ```
 
-
-#### 3.1.3. NWB Schema Updates
+### 3.1.3. NWB Schema Updates
 
 Add experiment-level data types to the NWB schema:
 
@@ -313,8 +312,6 @@ experiment_histogram:
 - Include NWB schema updates for proper data storage
 - Register visualizations in `experiment_graphs.yaml` for frontend display
 - Save visualization files to the `plots` directory by default
-
-
 ## 3.2. Cell-Specific Visualizations
 
 Cell-specific visualizations are generated individually for each detected cell, providing detailed analysis of single-cell properties and behavior.
@@ -366,7 +363,58 @@ def my_new_analysis(
     }
 ```
 
-#### 3.1.2. Specialized Method for Cell Visualizations
+## 3.2. Cell-Specific Visualizations
+
+Cell-specific visualizations are generated individually for each detected cell, providing detailed analysis of single-cell properties and behavior.
+
+### 3.2.1. Cell-Specific Analysis Function
+
+Your main analysis function can also process cell-specific data:
+
+```python
+# studio/app/optinist/wrappers/expdb/my_new_analysis.py
+
+def my_new_analysis(
+    stat: StatData,
+    cnmf_info: dict,
+    output_dir: str,
+    params: dict = None,
+    **kwargs
+) -> dict:
+    """
+    Also handle cell-specific metrics and visualizations
+    """
+    # ... existing experiment-level code ...
+    
+    # Process individual cell data
+    fluorescence = cnmf_info["fluorescence"].data
+    ncells = fluorescence.shape[0]
+    
+    # Initialize arrays for cell-specific metrics
+    cell_peak_values = np.zeros(ncells)
+    cell_mean_values = np.zeros(ncells)
+    
+    # Calculate metrics for each cell
+    for i in range(ncells):
+        cell_data = fluorescence[i, :]
+        cell_peak_values[i] = np.max(cell_data)
+        cell_mean_values[i] = np.mean(cell_data)
+    
+    # Store cell-specific metrics in StatData
+    stat.cell_peak_values = cell_peak_values
+    stat.cell_mean_values = cell_mean_values
+    
+    # Note: Cell-specific visualizations are typically generated
+    # in a separate method in batch_unit.py, not here
+    
+    # Return updated results
+    return {
+        "stat": stat,
+        # ... other outputs ...
+    }
+```
+
+### 3.2.2. Specialized Method for Cell Visualizations
 
 For cell-specific visualizations, implement a specialized method in `batch_unit.py`:
 
@@ -426,7 +474,7 @@ def generate_cell_visualizations(self, stat_data: StatData, cnmf_info: dict):
     self.logger_.info("process 'generate_cell_visualizations' complete.")
 ```
 
-#### 3.1.3. StatData Updates for Cell Metrics
+### 3.2.3. StatData Updates for Cell Metrics
 
 Update the StatData class to include cell-specific properties:
 
@@ -455,7 +503,7 @@ class StatData(BaseData):
         return nwb_dict
 ```
 
-### 3.2. Integration with Batch Processing
+### 3.2.4. Integration with Batch Processing
 
 Call your cell visualization method from the main processing flow:
 
@@ -471,7 +519,7 @@ def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
     # ... rest of the method ...
 ```
 
-### 3.3. Frontend Configuration
+### 3.2.5. Frontend Configuration
 
 Register your cell-specific visualizations in `cell_graphs.yaml`:
 
@@ -487,7 +535,7 @@ cell_spectrum:
   dir: "cellplots"
 ```
 
-### 3.4. Important File Naming Convention
+### 3.2.6. Important File Naming Convention
 
 For cell-specific visualizations, follow these critical naming conventions:
 
@@ -504,7 +552,7 @@ For cell-specific visualizations, follow these critical naming conventions:
    - Use: `save_thumbnail(plot_path)`
    - This creates a corresponding `.thumb.png` file
 
-### 3.5. Key Points for Cell-Specific Visualizations
+### 3.2.7. Key Points for Cell-Specific Visualizations
 
 - Cell-specific visualizations are generated individually for each cell
 - Use a specialized method in `batch_unit.py` to generate cell plots
@@ -515,12 +563,11 @@ For cell-specific visualizations, follow these critical naming conventions:
 
 
 
-## 3.3 Multi-Component Visualizations
+## 3.3. Multi-Component Visualizations
 
 Multi-component visualizations display collections of related images as a single visualization component. This is especially useful for methods like PCA, clustering, or any analysis that produces multiple output components.
 
-
-#### 3.3.1. Multi-Component Analysis Implementation
+### 3.3.1. Multi-Component Analysis Implementation
 
 For multi-component visualizations, your core analysis function remains similar, but the visualization generation is different:
 
@@ -571,7 +618,7 @@ def my_new_analysis(
     }
 ```
 
-#### 3.3.2. Multi-Component Visualization Generator
+### 3.3.2. Multi-Component Visualization Generator
 
 Create a specialized method to generate multiple related visualizations with a consistent naming pattern:
 
@@ -670,7 +717,7 @@ def generate_multi_component_visualizations(self, stat_data: StatData, cnmf_info
     self.logger_.info("process 'generate_multi_component_visualizations' complete.")
 ```
 
-#### 3.3.3. StatData Updates for Components
+### 3.3.3. StatData Updates for Components
 
 Update the StatData class to include component properties:
 
@@ -701,7 +748,7 @@ class StatData(BaseData):
         return nwb_dict
 ```
 
-### 3.3.4 Integration with Batch Processing
+### 3.3.4. Integration with Batch Processing
 
 Call your multi-component visualization method from the main processing flow:
 
@@ -717,7 +764,7 @@ def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
     # ... rest of the method ...
 ```
 
-### 3.3.5 Frontend Configuration
+### 3.3.5. Frontend Configuration
 
 Register your multi-component visualizations in `experiment_graphs.yaml`:
 
@@ -748,7 +795,7 @@ component_spatial_maps:
   pattern: "component_*_spatial.png"
 ```
 
-### 3.3.6 Understanding Multi-Component Pattern Matching
+### 3.3.6. Understanding Multi-Component Pattern Matching
 
 The key to multi-component visualizations is the pattern matching in the configuration:
 
@@ -760,12 +807,12 @@ The key to multi-component visualizations is the pattern matching in the configu
 
 The frontend will display all matching files as a carousel or similar interface under a single tab.
 
-### 3.3.7 Consistent Naming Patterns
+### 3.3.7. Consistent Naming Patterns
 
 For multi-component visualizations, use consistent naming patterns:
 
 1. **Prefix + index + type**: Use a structure like `{prefix}_{index}_{type}.png`
-   - Example: `component_1_time.png`, `component_2_time.png`
+   - Example: `component_1_time.png
    - This allows grouping by both component index and visualization type
 
 2. **Match pattern carefully**: Ensure your filenames will match the pattern in YAML
@@ -781,8 +828,6 @@ For multi-component visualizations, use consistent naming patterns:
 - Create specialized methods for generating component visualizations
 - Always create thumbnails for all visualizations
 - Can be applied at both experiment level and cell level
-
-
 
 
 ## 4. Integration and Implementation Guide
@@ -1091,8 +1136,7 @@ The critical connection that must be maintained:
 
 These three elements must align precisely for successful integration.
 
-
-### 4.10. Understanding the Frontend Data Flow
+### 4.11. Understanding the Frontend Data Flow
 
 The YAML files you've modified are loaded by the following process:
 
@@ -1110,7 +1154,7 @@ The configuration structure directly affects how visualizations appear in the UI
 - For experiment graphs, the format `{name}.png` is expected
 
 
-### Step 5: Testing Your Frontend Integration
+## 5. Testing Your Frontend Integration
 
 To test if your visualization appears correctly:
 
