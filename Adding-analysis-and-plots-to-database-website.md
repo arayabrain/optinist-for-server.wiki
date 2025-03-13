@@ -26,7 +26,27 @@ When adding new visualizations, you'll need to modify more files than initially 
 
 The OptiNiSt system loads configuration files from specific locations. Understanding these locations is important for proper integration.
 
-### 2.1. Parameter Files
+
+### 2.1. Output File Organization
+
+When saving visualization files, follow these directory conventions:
+
+- **Main plot directory**: `{output_dir}/plots/`
+  - Use for most experiment-level visualizations
+  - Referenced as `dir: "plots"` in YAML configuration
+
+- **Cell-specific plots**: `{output_dir}/cellplots/` or similar
+  - Use for cell-specific visualizations
+  - Create a dedicated directory if needed for organization
+
+### 2.2. NWB Configuration
+
+NWB schema definitions are defined in:
+```
+studio/app/optinist/core/nwb/oristat.py
+```
+
+### 2.3. Parameter Files
 
 Here's an example of a YAML parameter file for a visualization analysis:
 
@@ -43,32 +63,12 @@ units: "normalized"
 use_normalization: true
 ```
 
-### 2.2. Graph Configuration Files
-
 Graph configuration files that determine how visualizations appear in the UI are located in:
 ```
 studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml  # For experiment-level visualizations
 studio/app/optinist/wrappers/expdb/params/cell_graphs.yaml        # For cell-specific visualizations
 ```
 
-### 2.3. Output File Organization
-
-When saving visualization files, follow these directory conventions:
-
-- **Main plot directory**: `{output_dir}/plots/`
-  - Use for most experiment-level visualizations
-  - Referenced as `dir: "plots"` in YAML configuration
-
-- **Cell-specific plots**: `{output_dir}/cellplots/` or similar
-  - Use for cell-specific visualizations
-  - Create a dedicated directory if needed for organization
-
-### 2.4. NWB Configuration
-
-NWB schema definitions are defined in:
-```
-studio/app/optinist/core/nwb/oristat.py
-```
 # 3. Visualization Types
 
 There are 3 main types of visualization that will be covered:
