@@ -131,14 +131,7 @@ Create a new Python file in the `studio/app/optinist/wrappers/expdb/` directory:
 # studio/app/optinist/wrappers/expdb/my_new_analysis.py
 
 import numpy as np
-import matplotlib.pyplot as plt
-
-from studio.app.common.core.utils.filepath_creater import join_filepath
-from studio.app.common.dataclass.utils import save_thumbnail
 from studio.app.optinist.core.nwb.nwb import NWBDATASET
-from studio.app.optinist.dataclass.stat import StatData
-from studio.app.common.dataclass.line import LineData
-from studio.app.common.dataclass.histogram import HistogramData
 
 
 def my_new_analysis(
