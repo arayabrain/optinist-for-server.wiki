@@ -1,8 +1,8 @@
-# 1. Adding plots to Database website.
+## 1. Adding plots to Database website.
 
-It is possible to add new plots to the database website through simply updating the website configuration files experiment_graphs.yaml or cell_graphs.yaml
+Add new plots to the database website through simply updating the website configuration files experiment_graphs.yaml or cell_graphs.yaml
 
-## 2. File location
+## 2. Website Configuration files
 The website configuration files should be placed in the Public Experiments folder (default name: experiments_public)
 
 To update the Experiments page, update this file:
@@ -17,10 +17,10 @@ To update the Cells page, update this file:
 
 Updates to the website configuration files in the folder `experiments_public/view_configs/` take precedent over the default values.
 
+## 3. Website configuration files syntax
 
-## 3. yaml file syntax
-
-The website configuration files are saved in the `.yaml` format. These can be edited in any text editor. The naming 
+The website configuration files are saved in the `.yaml` format. These can be edited in any text editor.
+There are two types of pages on the database website Experiments and Cells. The naming convention differs slightly between these. 
 
 ## 3.1. Experiments graphs
 Add your experiment-level visualizations using this syntax
@@ -57,7 +57,11 @@ my_cell_plot:                       # Plots must be saved using the pattern my_c
 - The saving directory can renamed. If the directory is in `experiments_public` and the name matches the yaml `dir:`, then the images should be found. 
 - If images are not displayed on the website, check for naming mismatches in the file name, file naming pattern, directory name. 
 
-## 3.3 Thumbnail images
+## 4. Plot image format
+
+Images are expected to be in .png format
+
+## 5. Thumbnail images
 Thumbnails are used for preview and navigation in the interface, therefore are **required** for plots to be uploaded to the Database website. 
 
 Thumbnail images must be saved using the naming pattern
@@ -80,10 +84,3 @@ def save_thumbnail(plot_file):
         thumb_img = img.resize((new_width, THUMBNAIL_HEIGHT), Image.Resampling.LANCZOS)
         thumb_img.save(plot_file.replace(".png", ".thumb.png"))
 ```
-
-
-
-
-
-
-
