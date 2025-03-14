@@ -1,6 +1,8 @@
 ## 1. Adding plots to Database website.
 
-Add new plots to the database website through simply updating the website configuration files experiment_graphs.yaml or cell_graphs.yaml
+Add new plots to the database website through simply updating the website configuration files 
+* experiment_graphs.yaml
+* cell_graphs.yaml
 
 ## 2. Website Configuration files
 The website configuration files should be placed in the Public Experiments folder (default name: experiments_public)
