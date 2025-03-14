@@ -1,3 +1,3 @@
-Welcome to the optinist-for-server wiki!
+# Welcome to the optinist-for-server wiki!
 
-Check the sidebar for contents.
+### Check the sidebar for contents.
