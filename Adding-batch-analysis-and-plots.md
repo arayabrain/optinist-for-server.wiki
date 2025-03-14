@@ -26,7 +26,7 @@ When adding new visualizations, you'll need to modify more files than initially 
 
 The OptiNiSt system loads configuration files from specific locations. Understanding these locations is important for proper integration of new visualizations.
 
-## 2.2. Website Graph Configuration Files
+## 2.1. Website Graph Configuration Files
 
 Graph configuration files determine which visualizations appear in the UI:
 
