@@ -22,7 +22,7 @@ Updates to the website configuration files in the folder `experiments_public/vie
 The website configuration files are saved in the `.yaml` format. These can be edited in any text editor.
 There are two types of pages on the database website Experiments and Cells. The naming convention differs slightly between these. 
 
-## 3.1. Experiments graphs
+### 3.1. Experiments graphs
 Add your experiment-level visualizations using this syntax
 ```yaml
 # For the single file saved at experiments_public/plots/my_primary_plot.png
@@ -42,7 +42,7 @@ my_multi_plot:                      # Must match the name of the saved files (my
 
 ```
 
-## 3.2. Cells graphs
+### 3.2. Cells graphs
 Add your cell-level visualizations using this syntax
 
 ```yaml
