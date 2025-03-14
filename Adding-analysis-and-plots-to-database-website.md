@@ -340,7 +340,114 @@ class StatData(BaseData):
         return nwb_dict
 ```
 
-## 3.6. Update NWB Schema
+## 3.6. Update StatData Visualization Properties
+
+After adding properties to the `StatData` class to store your analysis results, you need to create visualization objects. These objects are used by the batch processing pipeline to generate plots.
+
+### 3.6.1. Create a Property Setter Method
+
+Add a setter method to the `StatData` class that creates visualization objects from your calculated data:
+
+```python
+# studio/app/optinist/dataclass/stat.py
+
+class StatData(BaseData):
+    # ... existing initialization code ...
+    
+    def set_my_new_props(self):
+        """
+        Create visualization objects for my new analysis.
+        """
+        # Create primary visualization (e.g., histogram of values)
+        self.my_primary_plot = HistogramData(
+            data=self.my_summary_value[~np.isnan(self.my_summary_value)],
+            bins=20,  # Adjust as needed
+            title="My Primary Analysis",
+            xlabel="Value",
+            ylabel="Count",
+            file_name="my_primary_plot",  # Must match property name
+        )
+        
+        # Create summary visualization (e.g., pie chart of responsive cells)
+        self.my_summary_plot = PieData(
+            data=np.array(
+                (
+                    self.ncells_responsive,
+                    self.ncells - self.ncells_responsive,
+                ),
+                dtype=np.float64,
+            ),
+            labels=["Responsive", "Non-responsive"],
+            title="Responsive Cells Summary",
+            file_name="my_summary_plot",  # Must match property name
+        )
+```
+
+### 3.6.2. Call the Setter in Your Analysis Function
+
+Your analysis function should call this setter after calculating the necessary data:
+
+```python
+def my_new_analysis(
+    stat,
+    cnmf_info,
+    output_dir,
+    params=None,
+    **kwargs,
+) -> dict:
+    # ... your analysis code that calculates values ...
+    
+    # Store results in StatData object
+    stat.my_new_metric = my_result_data
+    stat.my_summary_value = np.mean(my_result_data, axis=1)
+    stat.index_responsive_cells = np.where(
+        stat.my_summary_value >= params["threshold"],
+        True,
+        False
+    )
+    stat.ncells_responsive = np.sum(stat.index_responsive_cells)
+    
+    # Call the setter to create visualization objects
+    stat.set_my_new_props()
+    
+    # Return updated stat object and visualization properties
+    return {
+        "stat": stat,
+        "my_primary_plot": stat.my_primary_plot,
+        "my_summary_plot": stat.my_summary_plot,
+        "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
+    }
+```
+
+### 3.6.3. Visualization Object Types
+
+The OptiNiSt system supports several visualization types:
+
+- `LineData`: For line plots (e.g., time series, tuning curves)
+- `HistogramData`: For histogram plots
+- `PieData`: For pie charts
+- `HeatmapData`: For heatmaps
+- `ScatterData`: For scatter plots
+- `PolarData`: For polar plots (e.g., orientation preferences)
+
+Choose the appropriate visualization type based on your data and analysis goals. Each visualization type has specific parameters that control its appearance.
+
+### 3.6.4. Integration with Batch Processing
+
+The batch processing pipeline will call `save_plot()` on your visualization objects:
+
+```python
+# In batch_unit.py, generate_plots or generate_plots_using_cnmf_info
+if hasattr(stat_data, "my_primary_plot") and stat_data.my_primary_plot is not None:
+    stat_data.my_primary_plot.save_plot(dir_path)
+    
+if hasattr(stat_data, "my_summary_plot") and stat_data.my_summary_plot is not None:
+    stat_data.my_summary_plot.save_plot(dir_path)
+```
+
+This pattern follows existing implementations like `set_pca_props()`, `set_kmeans_props()`, and `set_anova_props()`, ensuring your visualizations are properly integrated with the rest of the system.
+
+## 3.7. Update NWB Schema
 
 Add your data types to the NWB schema:
 
@@ -368,7 +475,7 @@ oristat_ext = NWBGroupSpec(
 )
 ```
 
-## 3.7. Integrate with analyze_stats.py Pipeline
+## 3.8. Integrate with analyze_stats.py Pipeline
 
 Your new analysis must be properly integrated into the main analysis pipeline in `analyze_stats.py`:
 
@@ -399,21 +506,21 @@ def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwar
     }
 ```
 
-## 3.8. Integrating with Batch Processing
+## 3.9. Integrating with Batch Processing
 
 Understanding the batch processing pipeline is crucial for correctly integrating your visualizations. The OptiNiSt system uses a two-tiered approach:
 
 1. **Core Analysis Pipeline (`analyze_stats.py`)**: Handles basic statistical calculations and data processing
 2. **Visualization Generation (`batch_unit.py`)**: Manages plot creation and file saving
 
-### 3.8.1. Types of Visualizations in the Pipeline
+### 3.9.1. Types of Visualizations in the Pipeline
 
 The system has two primary methods for generating visualizations:
 
 - **Standard Plots (`generate_plots`)**: For visualizations that only need the output of `analyze_stats.py`
 - **CNMF-dependent Plots (`generate_plots_using_cnmf_info`)**: For visualizations that require additional cell detection data
 
-### 3.8.2. Adding Standard Visualizations
+### 3.9.2. Adding Standard Visualizations
 
 For visualizations that only need the `StatData` object, modify the `generate_plots` method:
 
@@ -442,7 +549,7 @@ def generate_plots(self, stat_data: StatData):
 ```
 
 
-### 3.8.3. Handling Additional Inputs
+### 3.9.3. Handling Additional Inputs
 
 Sometimes your visualization may need additional inputs beyond just `StatData` and `cnmf_info`. Looking at `batch_unit.py`, there's a clear pattern for how to handle this:
 
@@ -465,7 +572,7 @@ def generate_plots_with_custom_input(self, stat_data: StatData, additional_data)
 ```
 
 
-### 3.8.4. Specific example: CNMF-dependent Visualizations
+### 3.9.4. Specific example: CNMF-dependent Visualizations
 
 For visualizations that require cell detection data from CNMF, follow the pattern in `generate_plots_using_cnmf_info`:
 
@@ -535,7 +642,7 @@ def generate_plots_using_cnmf_info(self, stat_data: StatData, cnmf_info: dict):
             )
 ```
 
-### 3.8.5. When to Use Each Approach
+### 3.9.5. When to Use Each Approach
 
 - **Use the `generate_plots` method when**:
   - Your visualization only needs the statistical data from `StatData`
@@ -560,7 +667,7 @@ The existing `pca_analysis` and `kmeans_analysis` functions demonstrate this pat
 
 The key is to follow the existing patterns in the codebase, which help maintain consistency and ensure your visualizations are properly integrated into the batch processing workflow.
 
-## 3.9. Configure Frontend Visualization
+## 3.10. Configure Frontend Visualization
 
 Register your visualizations in the experiment_graphs.yaml file:
 
@@ -578,7 +685,7 @@ my_summary_plot:
   type: "single"
 ```
 
-## 3.10. Frontend Data Flow
+## 3.11. Frontend Data Flow
 
 Understanding the frontend data flow:
 
