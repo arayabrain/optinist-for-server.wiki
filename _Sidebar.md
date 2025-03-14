@@ -1,3 +1,4 @@
 - [Home](https://github.com/<username>/<project>/wiki/Home)
-- [Adding batch analysis and plots](https://github.com/arayabrain/optinist-for-server/wiki/Adding-analysis-and-plots-to-database-website)
 - [OptiNiSt Environment Setup Procedure](https://github.com/arayabrain/optinist-for-server/wiki/OptiNiSt-Environment-Setup-Procedure)
+- [Adding Image to OptiNiSt Database](https://github.com/arayabrain/optinist-for-server/wiki/Adding-Image-to-OptiNiSt-Database)
+- [Adding batch analysis and plots](https://github.com/arayabrain/optinist-for-server/wiki/Adding-analysis-and-plots-to-database-website)
