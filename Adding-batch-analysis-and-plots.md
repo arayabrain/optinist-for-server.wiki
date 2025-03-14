@@ -903,10 +903,28 @@ def generate_plots_using_data(self, stat_data, additional_info):
 
 ### 4.2.6. Thumbnail Generation
 
-When saving visualization files, thumbnail generation is **required** for optimal UI performance:
+Thumbnails are used for preview and navigation in the interface, therefore are **required** for plots to be uploaded to the Database website. 
+
+Thumbnail images must be saved using the naming pattern
+- my_plot.png             # Original image
+- my_plot.thumb.png       # Thumbnail image. Saved in the same folder
+
 
 ```python
 save_thumbnail(plot_path)  # After saving with matplotlib
+```
+In batch processing thumbnails are generated using this function
+
+```python
+# Where THUMBNAIL_HEIGHT = 128
+def save_thumbnail(plot_file):
+    with Image.open(plot_file) as img:
+        # Calculate new dimensions
+        w, h = img.size
+        new_width = int(w * (THUMBNAIL_HEIGHT / h))
+        # LANCZOS is high-quality downsampling filter
+        thumb_img = img.resize((new_width, THUMBNAIL_HEIGHT), Image.Resampling.LANCZOS)
+        thumb_img.save(plot_file.replace(".png", ".thumb.png"))
 ```
 
 Thumbnails are used for preview and navigation in the interface, and are automatically referenced by the `get_experiment_urls` function.
@@ -944,23 +962,20 @@ Your visualizations need to be registered in the YAML configuration files:
 Update `studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml`:
 
 ```yaml
-# Add your experiment-level visualizations
-my_primary_plot:
+# For the single file saved at experiments_public/plots/my_primary_plot.png
+my_primary_plot:                     # Must match the name of the saved files (my_primary_plot.png)
   title: "My Primary Visualization"  # Display name in the UI
-  dir: "plots"                       # Directory where plot is saved
-  type: "single"                     # "single" for one image, "multi" for patterns
+  dir: "plots"                       # Directory where plot is saved (`experiments_public/plots/`)
+  type: "single"                     # "single" for one image, "multi" for multiple images
 
-my_summary_plot:
-  title: "My Summary Statistics"
-  dir: "plots"
-  type: "single"
-
-# For multi-image components (like multiple PCA components):
-my_component_collection:
-  title: "My Component Collection"
-  dir: "my_component_dir"
-  type: "multi"
-  pattern: "my_component_*_plot.png"  # Pattern to match multiple files
+# For the multiple files saved at:
+# experiments_public/my_experiments_folder/my_multi_plot_1.png
+# experiments_public/my_experiments_folder/my_multi_plot_2.png
+my_multi_plot:                      # Must match the name of the saved files (my_multi_plot.png)
+  title: "My multi-plots"           # Display name in the UI
+  dir: "my_experiments_folder"      # Directory where plot is saved (`experiments_public/my_experiments_folder/`)
+  type: "multi"                     # "single" for one image, "multi" for multiple images
+  pattern: "my_multi_plot_*.png"    # In the case of multiple images, give the name saving pattern where * is a number
 ```
 
 ### 5.2.2 For Cell-Level Visualizations:
