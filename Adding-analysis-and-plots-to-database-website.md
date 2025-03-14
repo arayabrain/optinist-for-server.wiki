@@ -140,6 +140,7 @@ from studio.app.optinist.dataclass.stat import StatData
 from studio.app.common.dataclass.line import LineData
 from studio.app.common.dataclass.histogram import HistogramData
 
+
 def my_new_analysis(
     stat,
     cnmf_info,
@@ -182,43 +183,25 @@ def my_new_analysis(
     
     # Store results in StatData object
     stat.my_new_metric = my_result_data
-    
-    # Calculate derived metrics
     stat.my_summary_value = np.mean(my_result_data, axis=1)
-    
-    # Identify responsive cells
     stat.index_responsive_cells = np.where(
-        (stat.my_summary_value >= params["threshold"]) & (~np.isnan(stat.my_summary_value)),
+        stat.my_summary_value >= params["threshold"],
         True,
         False
     )
     stat.ncells_responsive = np.sum(stat.index_responsive_cells)
     
-    # Create visualization data structures
-    stat.my_primary_plot = LineData(
-        data=my_result_data,
-        columns=np.linspace(params["min_value"], params["max_value"], len(my_result_data[0])),
-        file_name="my_primary_plot",
-    )
+    # Call the setter to create visualization objects
+    stat.set_my_new_props()
     
-    # Only include responsive cells in the summary plot
-    if np.any(stat.index_responsive_cells):
-        histogram_data = stat.my_summary_value[stat.index_responsive_cells]
-    else:
-        histogram_data = np.array([0])
-        
-    stat.my_summary_plot = HistogramData(
-        data=histogram_data,
-        file_name="my_summary_plot",
-    )
-    
-    # Return results
+    # Return updated stat object and visualization properties
     return {
         "stat": stat,
         "my_primary_plot": stat.my_primary_plot,
         "my_summary_plot": stat.my_summary_plot,
         "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
     }
+
 
 def process_my_data(data, threshold):
     """
