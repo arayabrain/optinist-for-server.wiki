@@ -373,26 +373,9 @@ def my_new_analysis(
 ) -> dict:
     # ... your analysis code that calculates values ...
     
-    # Store results in StatData object
-    stat.my_new_metric = my_result_data
-    stat.my_summary_value = np.mean(my_result_data, axis=1)
-    stat.index_responsive_cells = np.where(
-        stat.my_summary_value >= params["threshold"],
-        True,
-        False
-    )
-    stat.ncells_responsive = np.sum(stat.index_responsive_cells)
-    
     # Call the setter to create visualization objects
     stat.set_my_new_props()
     
-    # Return updated stat object and visualization properties
-    return {
-        "stat": stat,
-        "my_primary_plot": stat.my_primary_plot,
-        "my_summary_plot": stat.my_summary_plot,
-        "nwbfile": {NWBDATASET.ORISTATS: stat.nwb_dict_all},
-    }
 ```
 
 ### 3.6.3. Visualization Object Types
