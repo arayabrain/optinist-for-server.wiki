@@ -16,6 +16,7 @@ Perform the following steps to set up the environment.
 The most up-to-date multi-user firebase setup is specified here. Please check this as well. However, the outline of the procedure is written here.
 
 ```bash
+mv studio/config/.env.example stdio/config/.env
 cd {OPTINIST_SETUP_DIR}
 docker compose -f docker-compose.dev.yml up
 ```
@@ -86,7 +87,19 @@ Otherwise, follow these steps below to make your own firebase config credentials
 4. Select "web app" in "Your apps" section
 5. Enter your app name and click "Register app"
    > "Firebase Hosting" setup not required
-6. Copy the downloaded file to studio/config/auth/firebase_config.json
+6. Copy the following contents to studio/config/auth/firebase_config.json
+```
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "xxxxxxxxxxx",
+  authDomain: "xxxxxxxxxx.firebaseapp.com",
+  projectId: "xxxxxxxxxxxx",
+  storageBucket: "xxxxxxxxxxx.firebasestorage.app",
+  messagingSenderId: "xxxxxxxxxxxxxxxx",
+  appId: "1:xxxxxxxxxx:web:xxxxxxxxxxxxxxxxxxx",
+  measurementId: "G-xxxxxxxxxx"
+};
+```
 7. Select "Service accounts" tab
 8. Click "Generate new private key"
 9. Save the downloaded private key file as studio/config/auth/firebase_private.json
@@ -205,6 +218,7 @@ docker ps # Should see the database container running, You'll use the ID in the 
 
 # Verify database connection
 docker exec -it [DB_CONTAINER_NAME] mysql -u studio_db_user -p studio
+docker exec -it optinist-for-server-db-1 mysql -u docker -pdocker docker
 # Find DB_CONTAINER_NAME using 'docker ps'
 ```
 
