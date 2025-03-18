@@ -225,6 +225,7 @@ docker exec -it optinist-for-server-db-1 mysql -u docker -pdocker docker
 ##### 3.1.2 Create Initial User
 
 ```sql
+INSERT INTO organization (name) VALUES ('Your Organization');
 INSERT INTO users (uid, organization_id, name, email, active) VALUES ('YOUR_FIREBASE_UID', 1, 'YOUR_NAME', 'your.email@example.com', true);
 ```
 
