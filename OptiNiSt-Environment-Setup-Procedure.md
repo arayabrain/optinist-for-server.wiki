@@ -22,6 +22,7 @@ rename .env file name.
 ```
 cd {OPTINIST_SETUP_DIR}
 mv studio/config/.env.example stdio/config/.env
+mv frontend/.env.example frontend/.env
 ```
 
 ### 1. Docker for Developer
