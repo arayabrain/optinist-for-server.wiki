@@ -18,11 +18,17 @@ Get latest version of optinist-for-server.
 git clone https://github.com/arayabrain/optinist-for-server.git -b release/v2.0.0
 ```
 
-rename .env file name.
+Rename .env file name.
 ```
 cd {OPTINIST_SETUP_DIR}
 mv studio/config/.env.example stdio/config/.env
 mv frontend/.env.example frontend/.env
+```
+
+Edit `stdio/config/.env` contents.
+```
+EXPDB_DIR="/app/experiments_datasets"
+PUBLIC_EXPDB_DIR="/app/experiments_public"
 ```
 
 ### 1. Docker for Developer
