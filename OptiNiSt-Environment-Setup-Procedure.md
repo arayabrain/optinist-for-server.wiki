@@ -11,13 +11,24 @@
 
 Perform the following steps to set up the environment.
 
+### Preparation
+
+Get latest version of optinist-for-server.
+```
+git clone https://github.com/arayabrain/optinist-for-server.git -b release/v2.0.0
+```
+
+rename .env file name.
+```
+cd {OPTINIST_SETUP_DIR}
+mv studio/config/.env.example stdio/config/.env
+```
+
 ### 1. Docker for Developer
 
 The most up-to-date multi-user firebase setup is specified here. Please check this as well. However, the outline of the procedure is written here.
 
 ```bash
-mv studio/config/.env.example stdio/config/.env
-cd {OPTINIST_SETUP_DIR}
 docker compose -f docker-compose.dev.yml up
 ```
 
