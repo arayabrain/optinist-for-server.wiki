@@ -244,7 +244,10 @@ docker exec -it optinist-for-server-db-1 mysql -u docker -pdocker docker
 
 ```sql
 INSERT INTO organization (name) VALUES ('Your Organization');
+INSERT INTO roles (id, role) VALUES (1, 'admin'), (20, 'operator');
+INSERT INTO roles (id, role) VALUES  (10, 'data manager'),  (30, 'guest operator'); -- Additions in optinist-for-server
 INSERT INTO users (uid, organization_id, name, email, active) VALUES ('YOUR_FIREBASE_UID', 1, 'YOUR_NAME', 'your.email@example.com', true);
+INSERT INTO user_roles (user_id, role_id) VALUES (1, 1);
 ```
 
 #### 2.5 Confirm Setup
