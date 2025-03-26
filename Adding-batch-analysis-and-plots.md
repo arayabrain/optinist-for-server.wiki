@@ -21,6 +21,7 @@ When adding new visualizations, you'll need to modify more files than initially 
 
 **Files You May Need to Modify (Context-Dependent):**
 - `studio/app/optinist/core/expdb/batch_runner.py` - If you need to modify the batch execution flow
+- `studio/app/optinist/wrappers/expdb/stat_file_convert.py` - When modifying core processing in Stat data flow
 
 # 2. Configuration File Locations
 
@@ -132,6 +133,7 @@ Create a new Python file in the `studio/app/optinist/wrappers/expdb/` directory:
 ```python
 # studio/app/optinist/wrappers/expdb/my_new_analysis.py
 
+# Add this: A new analysis function
 import numpy as np
 from studio.app.optinist.core.nwb.nwb import NWBDATASET
 
@@ -233,6 +235,7 @@ Create a YAML parameter file to define default parameters:
 
 ```yaml
 # studio/app/optinist/wrappers/expdb/params/my_new_analysis.yaml
+# Add this: Add analysis parameters
 
 # Analysis parameters
 threshold: 0.5
@@ -251,14 +254,14 @@ Register your analysis function in the component registry by adding it to the `_
 ```python
 # studio/app/optinist/wrappers/expdb/__init__.py
 
-# Import your new analysis function
+# Add this: Import your new analysis function
 from studio.app.optinist.wrappers.expdb.my_new_analysis import my_new_analysis
 
 expdb_wrapper_dict = {
     "expdb": {
         # ... existing entries ...
         
-        # Add to existing preset_components or create a new category if needed
+        # Add this: Register your new analysis
         "preset_components": {
             # ... existing components ...
             "my_new_analysis": {
@@ -273,6 +276,8 @@ expdb_wrapper_dict = {
 ## 3.5. Update StatData Class
 
 Add new properties to the StatData class:
+Add a setter method (set_props) for creates visualization objects from your calculated data
+Add dictionary to agglomerate data and then add to the NWB dictionary
 
 ```python
 # studio/app/optinist/dataclass/stat.py
@@ -285,28 +290,55 @@ class StatData(BaseData):
         self.data_table = data_table
         self.ncells = len(data_table) if data_table is not None else 0
         
-        # Initialize properties for your new analysis
+        # Add this: Initialize new analysis properties
+        # --- my_new_analysis ---
         self.my_new_metric = None
+        self.my_new_value = np.full(self.ncells, np.NaN)
         self.my_summary_value = np.full(self.ncells, np.NaN)
         self.index_responsive_cells = None
         self.ncells_responsive = None
-    
-    
+
+
+    # Add this: Create a setter method for visualization objects
+    def set_my_new_props(self):
+        """Create visualization objects for my new analysis."""
+        # Create primary visualization (e.g., histogram of values)
+        self.my_primary_plot = HistogramData(
+            data=self.my_summary_value[~np.isnan(self.my_summary_value)],
+            bins=20,  # Adjust as needed
+            title="My Primary Analysis",
+            xlabel="Value",
+            ylabel="Count",
+            file_name="my_primary_plot",  # Must match property name
+        )
+
+        # Create summary visualization (e.g., pie chart of responsive cells)
+        self.my_summary_plot = PieData(
+            data=np.array(
+                (
+                    self.ncells_responsive,
+                    self.ncells - self.ncells_responsive,
+                ),
+                dtype=np.float64,
+            ),
+            labels=["Responsive", "Non-responsive"],
+            title="Responsive Cells Summary",
+            file_name="my_summary_plot",  # Must match property name
+        )
+
+    # Add this: Add your data to a dictionary
     @property
     def nwb_dict_my_new_analysis(self) -> dict:
         """Return NWB dictionary for my new analysis"""
+        # Only include fields that are defined in MY_NEW_ANALYSIS_TYPES
         nwb_dict = {}
-        
-        if hasattr(self, "my_new_metric") and self.my_new_metric is not None:
-            nwb_dict["my_new_metric"] = self.my_new_metric
-        if hasattr(self, "my_summary_value") and self.my_summary_value is not None:
-            nwb_dict["my_summary_value"] = self.my_summary_value
-        if hasattr(self, "index_responsive_cells") and self.index_responsive_cells is not None:
-            nwb_dict["index_responsive_cells"] = self.index_responsive_cells
-        if hasattr(self, "ncells_responsive") and self.ncells_responsive is not None:
-            nwb_dict["ncells_responsive"] = self.ncells_responsive
-            
+        nwb_dict["my_new_metric"] = self.my_new_metric
+        nwb_dict["my_summary_value"] = self.my_summary_value
+        nwb_dict["index_responsive_cells"] = self.index_responsive_cells
+        nwb_dict["ncells_responsive"] = self.ncells_responsive
+
         return nwb_dict
+
 
     @property
     def nwb_dict_all(self) -> dict:
@@ -322,46 +354,7 @@ class StatData(BaseData):
 
 After adding properties to the `StatData` class to store your analysis results, you need to create visualization objects. These objects are used by the batch processing pipeline to generate plots.
 
-### 3.6.1. Create a Property Setter Method
-
-Add a setter method to the `StatData` class that creates visualization objects from your calculated data:
-
-```python
-# studio/app/optinist/dataclass/stat.py
-
-class StatData(BaseData):
-    # ... existing initialization code ...
-    
-    def set_my_new_props(self):
-        """
-        Create visualization objects for my new analysis.
-        """
-        # Create primary visualization (e.g., histogram of values)
-        self.my_primary_plot = HistogramData(
-            data=self.my_summary_value[~np.isnan(self.my_summary_value)],
-            bins=20,  # Adjust as needed
-            title="My Primary Analysis",
-            xlabel="Value",
-            ylabel="Count",
-            file_name="my_primary_plot",  # Must match property name
-        )
-        
-        # Create summary visualization (e.g., pie chart of responsive cells)
-        self.my_summary_plot = PieData(
-            data=np.array(
-                (
-                    self.ncells_responsive,
-                    self.ncells - self.ncells_responsive,
-                ),
-                dtype=np.float64,
-            ),
-            labels=["Responsive", "Non-responsive"],
-            title="Responsive Cells Summary",
-            file_name="my_summary_plot",  # Must match property name
-        )
-```
-
-### 3.6.2. Call the Setter in Your Analysis Function
+### 3.6.1. Call the Setter in Your Analysis Function
 
 Your analysis function should call this setter after calculating the necessary data:
 
@@ -380,7 +373,7 @@ def my_new_analysis(
     
 ```
 
-### 3.6.3. Visualization Object Types
+### 3.6.2. Visualization Object Types
 
 The OptiNiSt system supports several visualization types:
 
@@ -393,17 +386,16 @@ The OptiNiSt system supports several visualization types:
 
 Choose the appropriate visualization type based on your data and analysis goals. Each visualization type has specific parameters that control its appearance.
 
-### 3.6.4. Integration with Batch Processing
+### 3.6.3. Integration with Batch Processing
 
 The batch processing pipeline will call `save_plot()` on your visualization objects:
 
 ```python
 # In batch_unit.py, generate_plots or generate_plots_using_cnmf_info
-if hasattr(stat_data, "my_primary_plot") and stat_data.my_primary_plot is not None:
-    stat_data.my_primary_plot.save_plot(dir_path)
-    
-if hasattr(stat_data, "my_summary_plot") and stat_data.my_summary_plot is not None:
-    stat_data.my_summary_plot.save_plot(dir_path)
+
+# Add this: to generate and save visualizations
+stat_data.my_primary_plot.save_plot(dir_path)
+stat_data.my_summary_plot.save_plot(dir_path)
 ```
 
 This pattern follows existing implementations like `set_pca_props()`, `set_kmeans_props()`, and `set_anova_props()`, ensuring your visualizations are properly integrated with the rest of the system.
@@ -415,7 +407,7 @@ Add your data types to the NWB schema:
 ```python
 # studio/app/optinist/core/nwb/oristat.py
 
-# Define types for your new analysis
+# Add this: Define types for your new analysis
 MY_NEW_ANALYSIS_TYPES = {
     "my_new_metric": ("float", (None,)),
     "my_summary_value": ("float", (None,)),
@@ -427,12 +419,9 @@ MY_NEW_ANALYSIS_TYPES = {
 oristat_ext = NWBGroupSpec(
     doc="oristats",
     datasets=[
-        # ... existing datasets ...
+        # Add this: Add your new analysis types
         *get_dataset_list(MY_NEW_ANALYSIS_TYPES),
     ],
-    name="oristats",
-    neurodata_type_def="Oristats",
-    neurodata_type_inc="NWBContainer",
 )
 ```
 
@@ -443,6 +432,7 @@ Your new analysis must be properly integrated into the main analysis pipeline in
 ```python
 # studio/app/optinist/wrappers/expdb/analyze_stats.py
 
+# Add this: Import your new analysis function
 from studio.app.optinist.wrappers.expdb import my_new_analysis
 
 def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwargs) -> dict:
@@ -451,7 +441,7 @@ def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwar
     stat = anova1_mult(stat, output_dir, params).get("stat")
     stat = vector_average(stat, output_dir, params).get("stat")
     stat = curvefit_tuning(stat, output_dir, params).get("stat")
-    
+    # Add this: Call your new analysis
     stat = my_new_analysis(stat, kwargs["cnmf_info"], output_dir, params).get("stat")
     
     # Update the return dictionary to include your new properties
@@ -459,7 +449,7 @@ def analyze_stats(expdb: ExpDbData, output_dir: str, params: dict = None, **kwar
         "stat": stat,
         "tuning_curve": stat.tuning_curve,
 
-        # Add your new visualization properties here
+        # Add this: Return your new analysis results
         "my_primary_plot": stat.my_primary_plot,
         "my_summary_plot": stat.my_summary_plot,
 
@@ -635,6 +625,7 @@ Register your visualizations in the experiment_graphs.yaml file:
 ```yaml
 # studio/app/optinist/wrappers/expdb/params/experiment_graphs.yaml
 
+# Add this: Add for plots to appear in the website
 my_primary_plot:
   title: "My Primary Analysis"  # Display name in UI
   dir: "plots"                  # Directory containing visualization
@@ -660,6 +651,19 @@ The configuration structure directly affects how visualizations appear in the UI
 - `title`: Controls the tab name in the UI
 - `dir`: Must match where your plot is saved in the filesystem
 - For experiment graphs, the format `{name}.png` is expected
+
+## 3.12 Advanced: Modifying Core Data Processing
+
+While most analyses can be added without changing core files, some scenarios require updating `stat_file_convert.py`:
+
+### When to Modify Core Processing
+
+- **New Feature Extraction**: When calculating fundamental metrics not currently extracted
+- **Different Data Types**: When analyzing data with different structures or stimulus paradigms
+- **Signal Processing Changes**: When implementing alternative preprocessing techniques
+
+The addition of `non_circular_index()` demonstrates a proper case for extending core feature extraction:
+
 
 # 4. Other Graph Types
 
