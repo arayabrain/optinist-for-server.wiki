@@ -38,6 +38,7 @@ studio/app/config/cell_graphs.yaml                                # For cell-spe
 For experiment-level visualizations in `experiment_graphs.yaml`:
 
 ```yaml
+# Add these lines (content depends on your plot type)
 my_primary_plot:
   title: "My Primary Visualization"  # Display name in the UI
   dir: "plots"                       # Directory where plot is saved
@@ -56,6 +57,7 @@ my_cell_plot:
 
 Parameter files for analysis functions should be placed in:
 ```
+# Add this file 
 studio/app/optinist/wrappers/expdb/params/my_new_analysis.yaml
 ```
 
