@@ -929,7 +929,7 @@ def save_thumbnail(plot_file):
         w, h = img.size
         new_width = int(w * (THUMBNAIL_HEIGHT / h))
         # LANCZOS is high-quality downsampling filter
-        thumb_img = img.resize((new_width, THUMBNAIL_HEIGHT), Image.Resampling.LANCZOS)
+        thumb_img = img.resize((new_width, THUMBNAIL_HEIGHT), Image.Resampling.BILINEAR)
         thumb_img.save(plot_file.replace(".png", ".thumb.png"))
 ```
 
@@ -1098,11 +1098,14 @@ Misalignment between these elements is the most common cause of visualizations n
 
 #### UI Configuration
 - **`experiment_graphs.yaml`**: Defines which graphs appear in the UI including:
-  - direction_responsivity_ratio
   - orientation_responsivity_ratio
-  - direction_selectivity
   - orientation_selectivity
   - best_responsivity
+
+**Note:** experiment_graphs.yaml is defined in two locations
+Inside the app: `studio/app/routers/optinist/routers/view_configs/experiment_graphs.yaml`
+Inside experiments_public folder outside the app: `studio/app/routers/optinist/routers/view_configs/experiment_graphs.yaml`
+The experiments_public experiment_graphs.yaml is the overriding file, easily accessible to users on the database server. If this file is not found, the internal file is used. 
 
 ### 6.3. Frontend Components
 
